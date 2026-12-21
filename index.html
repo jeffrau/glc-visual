@@ -169,10 +169,12 @@
               <div class="section"><h3>Measurements</h3><div id="measure-summary"></div><button type="button" id="edit-measure">Choose measurements</button></div>
             </div>
             <div id="measures" hidden>
-              <div class="section"><h3>Measured quantities</h3><div id="thermal"></div>
-                <div id="probes"></div><button type="button" id="add-probe">Add operator</button>
+              <div class="section"><h3>Included in every run</h3><div id="thermal" class="row"></div></div>
+              <div class="section"><h3>Responses and correlations</h3><div id="extra-measures"></div></div>
+              <div class="section"><h3>Measurement operators</h3><p id="operator-help"></p>
+                <div id="probes"></div><div id="operator-form"></div>
               </div>
-              <div class="section" id="extra-measures"></div>
+              <div class="section"><h3>Add an operator</h3><div id="add-probe"></div></div>
             </div>
             <div id="limits" hidden>
               <div class="section"><h3>Enumeration</h3>
@@ -238,12 +240,13 @@
         </div>
       </div>
       <div id="graph">
-        <div id="plot-area"><div class="chart" aria-label="Plot. Use plus and minus to zoom, arrow keys to pan and Home to reset."></div></div><div id="legend"></div><output id="values" hidden></output>
+        <div id="plot-area"><div class="chart" aria-label="Plot. Drag a box to zoom. Middle-drag or Shift-drag to pan. On touchscreens drag to pan and pinch to zoom. Home resets."></div></div><div id="legend"></div><output id="values" hidden></output>
+        <div class="plot-help"><span>Drag to zoom · Middle-drag or Shift-drag to pan · Double-click to reset</span><span>Drag to pan · Pinch to zoom</span></div>
         <div class="range">
           <div id="axis-select" class="switch" role="group" aria-label="Variable"></div><select id="variable" hidden></select>
           <label>From <input type="number" id="from" step="any"></label>
           <label>To <input type="number" id="to" step="any"></label>
-          <button id="reset">Reset</button>
+          <button id="reset" title="Reset both axes">Reset</button>
           <label><input type="checkbox" id="evaluate"> Evaluate</label>
           <label id="at" hidden>At <input type="number" id="point" step="any"></label>
         </div>
@@ -266,6 +269,7 @@
         <details class="side-section" open><summary>Result</summary>
           <select id="result" aria-label="Result"></select>
           <dl id="facts"></dl>
+          <p id="free-note" hidden>Coefficients start at <span data-tex="\beta^{-1}"></span>. The order shown on each curve is the truncation order of <span data-tex="\ln Z"></span>.</p>
           <button id="restore-model" hidden>Open model for editing</button>
           <div class="buttons"><button id="download">Save Result</button><button id="map" hidden>Site Map</button><button id="remove">Delete</button></div>
           <p id="missing-map" hidden>Include the matching .sites.json file when opening this result to keep physical site assignments.</p>
@@ -277,6 +281,7 @@
           <nav id="tree" aria-label="Available series"></nav>
         </details>
         <details id="analysis" class="side-section"><summary>Padé table</summary>
+          <p id="free-fit" hidden>Fits use <span data-tex="\ln Z"></span>. The table and curves show the corresponding free energy or its logarithmic derivative.</p>
           <div class="buttons">
             <select id="method" aria-label="Approximant"><option value="pade">Padé</option><option value="dlog">Dlog-Padé</option></select>
             <label>Max degree <input type="number" id="degree" min="1" max="12" value="6" required></label>
@@ -309,11 +314,11 @@
           <div class="buttons">
             <label><input type="checkbox" id="grid"> Grid</label>
             <label><input type="checkbox" id="key"> Legend</label>
-            <select id="corner" aria-label="Legend position"><option value="left">Left</option><option value="right">Right</option></select>
+            <select id="corner" aria-label="Legend position"><option value="auto">Auto</option><option value="left">Left</option><option value="right">Right</option></select>
           </div>
         </details>
         <details class="side-section" open><summary>Curves</summary>
-          <label>Palette <select id="palette"><option value="mineral">Ocean and ochre</option><option value="ink">Graphite</option><option value="iris">Indigo and rose</option></select></label>
+          <label>Palette <select id="palette"><option value="contrast">High contrast</option><option value="accessible">Okabe–Ito</option><option value="blues">Blues</option><option value="ink">Graphite</option></select></label>
           <div id="curve-colors"></div>
         </details>
         <details class="side-section" open><summary>Labels</summary>

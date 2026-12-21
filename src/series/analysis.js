@@ -1,3 +1,4 @@
+import { freeEnergyTable, fromLogFit } from './thermal.js';
 import { createClient } from '../compute/client.js';
 
 const $ = id => document.getElementById(id);
@@ -12,7 +13,7 @@ const diagnostic = row => row.reason || [
 let worker;
 export function stopAnalysis() { worker?.close(); worker = null; }
 
-export function analysis({ record, name, saved, redraw, download }) {
+export function analysis({ record, name, argument, logSource, saved, redraw, download }) {
   let handle, timer, generation = 0, lastKey, table;
   const cache = new Map();
   const selected = new Set(saved?.traces.filter(t => t.source.kind === 'approximant' &&
@@ -29,7 +30,7 @@ export function analysis({ record, name, saved, redraw, download }) {
   async function request(op, args) {
     const client = worker ??= createClient();
     handle ??= client.request('load', { text: record.text, sitesText: record.sitesText });
-    return client.request(op, { handle: (await handle).handle, name, ...args });
+    return client.request(op, { handle: (await handle).handle, name:logSource||name, ...args });
   }
 
   function update() {
@@ -42,8 +43,8 @@ export function analysis({ record, name, saved, redraw, download }) {
   function fill(data) {
     const rows = data.approximants;
     $('reason').textContent = '';
-    $('fit-status').textContent = data.eligible_fits + ' eligible fits of ' + rows.length +
-      ' at ' + Number(data.evaluation_point.toPrecision(7));
+    $('fit-status').replaceChildren(data.eligible_fits + ' eligible fits of ' + rows.length + ' at ',
+      tex(argument+'='),String(Number(data.evaluation_point.toPrecision(7))));
     $('fit-download').disabled = false;
     $('all-fits').disabled = !data.eligible_fits;
     const range = data.eligible_value_range;
@@ -92,8 +93,8 @@ export function analysis({ record, name, saved, redraw, download }) {
       try {
         const data = await request('table', { at, degree: degree(), dlog: dlog() });
         if (generation !== seq) return;
-        table = data;
-        fill(data);
+        table = logSource ? freeEnergyTable(data) : data;
+        fill(table);
       } catch (error) {
         if (generation !== seq) return;
         $('fit-status').textContent = error.message;
@@ -142,7 +143,9 @@ export function analysis({ record, name, saved, redraw, download }) {
       if (!cache.has(id)) {
         if (cache.size >= 96) cache.delete(cache.keys().next().value);
         const args = { m, n, dlog: method === 'dlog', x: variable === 'T' ? x.map(t => 1/t) : x };
-        cache.set(id, request('approximant', args).then(y => ({ x, y })));
+        cache.set(id, request('approximant', args).then(y => ({
+          x, y:logSource ? y.map((value,i)=>fromLogFit(value,args.x[i],args.dlog)) : y
+        })));
       }
       return cache.get(id);
     },

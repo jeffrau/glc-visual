@@ -1,14 +1,14 @@
 import { createClient } from './client.js';
 import { runScript } from './scripts.js';
 import { editor } from '../model/editor.js';
-import { $, el, tex, switches, coord, parameterTex, scalar } from '../ui/math.js';
-import { button, check, number, mathFields, row, select, vector } from '../ui/fields.js';
+import { $, el, tex, switches, parameterTex, scalar } from '../ui/math.js';
+import { initialMeasurements, restoreMeasurements, requests, renderMeasurements } from './measurements.js';
+import { button, check, number, mathFields, row, vector } from '../ui/fields.js';
 import { recent } from '../core/database.js';
 import { validate } from '../core/schema.js';
 
 const status = message => { $('run-status').textContent = message; };
 const reference = i => [0,0,i%2 ? -1 : 1];
-const probe = () => ({name:'mz',kind:'spin',direction:[0,0,1]});
 const methods = ['high_temperature','high_field','ising','local_product'];
 
 // Compare the actual run inputs independently of object key order and
@@ -23,7 +23,7 @@ function runInput(spec) {
 
 export function runWorkspace({read,download,save,open,notice}) {
   let client, manifest, entries=[], busy=false, init, page, generation=0;
-  let axes=[], fields=[], probes=[probe()], covariance=false, excitation=false, dsf=false, fieldOrder=2;
+  let axes=[], fields=[], measures=initialMeasurements(), fieldOrder=2;
   let auxiliary=0, customField=true;
   const form=$('run-form');
   const show=switches($('run-tabs'));
@@ -53,28 +53,8 @@ export function runWorkspace({read,download,save,open,notice}) {
     }
     if (kind==='high_field' && customField) expansion.reference_fields=m.sites.map((_,i)=>fields[i]||[0,0,1]);
     if (kind==='local_product' && !m.blocks) m.blocks=m.sites.map(s=>({id:s.id,members:[{site:s.id,shift:[0,0,0]}]}));
-    const measurements=[];
-    if (thermal() || dsf) {
-      if (probes.some(p=>!p.name.trim() || !p.direction.some(Boolean)))
-        throw new Error('Use a probe name and a non-zero direction.');
-      if (new Set(probes.map(p=>p.name)).size!==probes.length) throw new Error('Use distinct probe names.');
-    }
-    if (thermal()) {
-      if (covariance && !probes.length) throw new Error('Add a probe to measure covariances.');
-      expansion.field_order=fieldOrder;
-      for (const {name,kind,direction} of probes) {
-        measurements.push({kind:'observable',name,operator:{kind,direction}});
-      }
-      if (covariance) measurements.push({kind:'covariances'});
-    } else {
-      if (excitation || dsf) measurements.push(kind==='local_product' ?
-        {kind:'excitations',levels:'lowest_multiplet'} : {kind:'excitations'});
-      if (dsf) {
-        if (!probes.length) throw new Error('Add a probe to measure the dynamical structure factor.');
-        measurements.push({kind:'dynamical_structure_factor',probes:Object.fromEntries(
-          probes.map(({name,kind,direction})=>[name,{kind,direction}]))});
-      }
-    }
+    if (thermal()) expansion.field_order=fieldOrder;
+    const measurements=requests(measures,m,expansion);
     const run={schema:1,id:m.id,model:m.id,modelSnapshot:m,expansion,measurements};
     validate('run',run);
     return run;
@@ -103,7 +83,6 @@ export function runWorkspace({read,download,save,open,notice}) {
     const classical=m.sites.some(s=>s.kind!=='spin');
     if (classical) $('kind').value='high_temperature';
     const kind=$('kind').value;
-    const oneParticle=kind==='local_product'?'Lowest excitation multiplet':'One-particle excitations';
     const induced=$('algorithm').querySelector('[value=sites]');
     induced.disabled=thermal() || kind==='local_product';
     if (induced.disabled && induced.selected) $('algorithm').value='';
@@ -137,29 +116,8 @@ export function runWorkspace({read,download,save,open,notice}) {
       card.append(el('h3','Model parameters'));
       for (const p of m.parameters) card.append(row(tex(parameterTex(p.name)),tex(scalar(p.value))));
     }
-    const names=$('measure-summary');
-    names.replaceChildren(el('p',thermal()?'Energy, heat capacity, entropy and log partition function':'Ground-state energy'));
-    $('thermal').textContent=thermal()?'Add spin or moment operators for expectations and susceptibilities.':'Probes for the dynamical structure factor';
-    $('probes').replaceChildren();
-    for (const [i,p] of probes.entries()) {
-      const label=el('input');label.value=p.name;label.maxLength=40;label.setAttribute('aria-label','Operator name');
-      label.onchange=()=>{p.name=label.value;refresh();};
-      $('probes').append(row(label,select('Operator kind',[['spin','Spin'],['moment','Moment']],p.kind,v=>{p.kind=v;refresh();}),
-        button('Remove',()=>{probes.splice(i,1);refresh();})),
-        vector('\\hat u_{'+(i+1)+'}',p.direction,'Operator '+(i+1),v=>{p.direction=v;refresh();}));
-      if (thermal()||dsf) names.append(row(/^m[xyz]$/.test(p.name)?tex('m_'+p.name[1]):p.name,tex((p.kind==='spin'?'\\mathbf S':'\\boldsymbol\\mu')+'\\cdot '+coord(p.direction))));
-    }
-    if (thermal()) {
-      $('extra-measures').replaceChildren(check('Equal-time covariances',covariance,v=>{covariance=v;refresh();}));
-      if (covariance) names.append(el('p','Equal-time covariances'));
-    } else {
-      $('extra-measures').replaceChildren(check(oneParticle,excitation||dsf,v=>{excitation=v;if(!v) dsf=false;refresh();}),
-        check('Dynamical structure factor',dsf,v=>{dsf=v;refresh();}));
-      if (excitation||dsf) names.append(el('p',oneParticle));
-      if (dsf) names.append(el('p','Dynamical structure factor'));
-    }
+    renderMeasurements(measures,m,kind,refresh);
     mathFields(form);
-    $('add-probe').onclick=()=>{probes.push({...probe(),name:'m'+(probes.length+1)});refresh();};
   }
   function lock(state) {
     busy=state;
@@ -259,13 +217,7 @@ export function runWorkspace({read,download,save,open,notice}) {
     axes=exp.axes||[];fields=exp.reference_fields||[];
     customField=exp.kind!=='high_field' || !!exp.reference_fields;
     auxiliary=exp.auxiliary_field||0;fieldOrder=exp.field_order||2;
-    const measurements=run.measurements||[];
-    covariance=measurements.some(q=>q.kind==='covariances');
-    excitation=measurements.some(q=>q.kind==='excitations');
-    dsf=measurements.some(q=>q.kind==='dynamical_structure_factor');
-    probes=measurements.filter(q=>q.kind==='observable').map(q=>({name:q.name,...q.operator}));
-    for (const q of measurements.filter(q=>q.kind==='dynamical_structure_factor'))
-      for (const [name,op] of Object.entries(q.probes)) probes.push({name,...op});
+    measures=restoreMeasurements(run.measurements||[],thermal());
     $('limit').value=exp.limits?.max_clusters??'';
     $('max-states').value=exp.limits?.max_states??'';
     $('support').value=(exp.limits?.max_support_workspace_bytes??2**30)/2**20;

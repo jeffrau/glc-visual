@@ -50,6 +50,7 @@ jobs:
           npm run benchmark
           npm run test:browsers
           node tools/series-page.mjs
+          node tools/interactive.mjs
           npm run build
       - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main'

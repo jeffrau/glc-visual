@@ -49,3 +49,10 @@ export function parameterTex(name) {
   const greek=['Gamma','Delta','alpha','beta','gamma','lambda','mu','theta'];
   return (greek.includes(match[1])?'\\':'')+match[1]+(match[2]?'_{'+match[2]+'}':'');
 }
+
+export function operatorTex(name) {
+  if (/^[msMS]_?[xyz]$/.test(name)) return name[0]+'_{'+name.at(-1)+'}';
+  if (/^[A-Za-z]+(?:_?[0-9]+)?$/.test(name)) return parameterTex(name);
+  const clean=String(name).slice(0,40).replace(/[^A-Za-z0-9 _-]/g,'').replaceAll('_','\\_');
+  return clean.trim()?'\\mathrm{'+clean+'}':'Q';
+}

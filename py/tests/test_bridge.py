@@ -86,6 +86,20 @@ class BridgeTests(unittest.TestCase):
         broken = session.dispatch(dict(op="approximant", m=2, n=1, x=[1.9, 2.1], **params))
         self.assertIsNone(broken[1])
 
+    def test_log_partition_fit_with_exact_offset(self):
+        name = "log_partition_per_site"
+        entry = dict(known_order=3, variable="beta", normalization="per site",
+                     coefficients=["0", "0", "3/16", "1/32"],
+                     log_offset=dict(argument="2", multiplier="1"))
+        data = dict(schema_version=2, arithmetic="rational", coefficient_encoding="reduced_fraction",
+                    backend="high_temperature", computed_order=3, series={name: entry})
+        session = bridge.Session()
+        handle = session.dispatch(dict(op="load", text=json.dumps(data)))["handle"]
+        table = session.dispatch(dict(op="table", handle=handle, name=name, degree=2, at=.5))
+        ref = glc.Series([math.log(2), 0, 3/16, 1/32], variable="beta",
+                         normalization="per site", name=name)
+        self.assertEqual(table, ref.pade_table(at=.5, max_degree=2))
+
     def test_planar(self):
         r = self.solve(example("planar"))
         self.assertEqual(r.susceptibility("x").coefficients[:3], (0, .5, 1))
@@ -150,6 +164,35 @@ class BridgeTests(unittest.TestCase):
         spec["expansion"]["limits"] = {"max_local_workspace_bytes": 2**34}
         with self.assertRaisesRegex(ValueError, "max_local"):
             bridge.calculation(spec)
+
+    def test_measurement_operators(self):
+        spec = example("square")
+        source = spec["measurements"][0]
+        source["operator"] = {"kind": "bond_energy", "bonds": ["x"]}
+        one = self.solve(spec)
+        self.assertEqual(one.expectation("mz").coefficients[1], -3/16)
+        source["operator"] = {"kind": "bond", "tensor": 1}
+        both = self.solve(spec)
+        self.assertEqual(both.expectation("mz").coefficients[1], -3/8)
+        source["operator"] = {"kind": "onsite", "matrices": [[[0, [0, -.5]], [[0, .5], 0]]]}
+        self.assertEqual(self.solve(spec).susceptibility("mz").coefficients, (0, .25, -.25, .125))
+        source["operator"] = {"kind": "moment", "direction": [1, 0, 0], "weights": {"a": 2}}
+        self.assertEqual(self.solve(spec).susceptibility("mz").coefficients[1], 1)
+
+    def test_response_selection(self):
+        spec = example("square")
+        m = spec["measurements"]
+        m[0]["kind"] = "expectation"
+        m.append(dict(kind="expectation", name="second", operator=m[0]["operator"]))
+        m.append(dict(kind="susceptibility", first="mz", second="second"))
+        m.append(dict(kind="covariances", momenta=[[0, 0, 0], [.5, .5, 0]]))
+        result = self.solve(spec)
+        self.assertEqual(result.susceptibility("mz", "second").coefficients, (0, .25, -.25, .125))
+        self.assertNotIn("susceptibility_0_0_per_site", result.series_names)
+        self.assertIn("static_structure_q1_probe1", result.series_names)
+        spec["expansion"] = dict(kind="high_field", order=3, reference_fields=[[0, 0, 1]])
+        spec["measurements"] = [dict(kind="static_response", operator=dict(kind="spin", direction=[1, 0, 0]))]
+        self.assertIn("susceptibility_per_site", self.solve(spec).series_names)
 
     def test_measurement_checks(self):
         spec = example("square")

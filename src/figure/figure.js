@@ -14,8 +14,8 @@ const tickLabel = n => '$' + Number(n.toPrecision(7)).toString().replace(/e\+?(-
 
 // The SVG has one coordinate system in print points. Interactive readouts
 // live beside it, so the export is always the visible paper without handles.
-export function createFigure(container, initial, { resolve, onChange, onMarker, typeset = outline, onError }) {
-  let spec, paper, ready, grid, samples, version = 0;
+export function createFigure(container, initial, { resolve, bound=r=>r, onChange, onMarker, typeset = outline, onError }) {
+  let spec, paper, ready, grid, latest, samples, version = 0;
   const controller = new AbortController();
   const { signal } = controller;
   const listen = (name, fn) => container.addEventListener(name, fn, { signal });
@@ -61,6 +61,7 @@ export function createFigure(container, initial, { resolve, onChange, onMarker, 
     const g=layout(size,font,panel.x.range,yRange);
     g.xr=panel.x.range;
     g.yr=yRange;
+    latest=g;
     const { left, right, top, bottom, px, py, width, height } = g;
     const root = svg('svg', { viewBox: `0 0 ${width} ${height}`, role: 'img', 'aria-label': snapshot.name,
       width: size.width + 'in', height: size.height + 'in', fill: '#111111' });
@@ -118,7 +119,19 @@ export function createFigure(container, initial, { resolve, onChange, onMarker, 
       const rows = Math.max(1, Math.floor((bottom - top) * .83 / (font * 1.22)));
       const columns = Math.ceil(traces.length / rows);
       const span = (right - left) * .9 / columns;
-      const x0 = (columns > 1 ? .05 : panel.legend.at[0]) * (right - left) + left;
+      let anchor=panel.legend.at[0];
+      if (panel.legend.auto && columns===1) {
+        const counts=[0,0];
+        const height=(traces.length+.5)*font*1.22;
+        for (const {x,y} of data) for (let i=0;i<x.length;i++) {
+          if (y[i]==null || py(y[i])>top+height || py(y[i])<top) continue;
+          const f=(px(x[i])-left)/(right-left);
+          if (f>=0 && f<=.37) counts[0]++;
+          if (f>=.63 && f<=1) counts[1]++;
+        }
+        anchor=counts[0]>counts[1]?.7:.055;
+      }
+      const x0 = (columns > 1 ? .05 : anchor) * (right - left) + left;
       const y = top + panel.legend.at[1] * (bottom - top);
       traces.forEach((trace, i) => {
         const x = x0 + span * Math.floor(i / rows);
@@ -174,7 +187,7 @@ export function createFigure(container, initial, { resolve, onChange, onMarker, 
     return {x,y, u: (left+x*(right-left))*mat.a+mat.e-rect.left,
       v:(bottom-y*(bottom-top))*mat.d+mat.f-rect.top};
   }
-  let drag,pinch;
+  let drag,gesture,working;
   const touches=new Map();
   function movePoint(f) {
     point=mix(range(),f);
@@ -182,35 +195,79 @@ export function createFigure(container, initial, { resolve, onChange, onMarker, 
     onMarker?.(point,false);
   }
   function axes(factor,pos) {
-    onChange(zoom(grid.xr,pos.x,factor),null,zoom(grid.yr,pos.y,factor));
+    const panel=spec.panels[0];
+    onChange(zoom(panel.x.range,pos.x,factor),null,zoom(panel.y.range||grid.yr,pos.y,factor));
   }
-  function pair() {
+
+  // Both pinch and pan use the centroid. Rebase when a finger is added
+  // or lifted, and commit only once so each gesture is one undo step.
+  function centre() {
     const [a,b]=touches.values();
+    if (!b) return {...a,d:1};
     return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.max(2,Math.hypot(a.u-b.u,a.v-b.v))};
   }
+  function beginPan() {
+    const panel=spec.panels[0];
+    const {x,y}=working||{x:panel.x.range,y:panel.y.range||latest.yr};
+    gesture={start:centre(),x,y};
+    drag=null;
+    selection.hidden=true;
+    container.classList.add('panning');
+  }
+  function translate() {
+    const now=centre(), {start,x,y}=gesture;
+    const scale=Math.max(.02,Math.min(50,start.d/now.d));
+    if (start.x===now.x && start.y===now.y && scale===1 && !working) return;
+    const shift=(r,key)=>zoom(r,start[key],scale).map(v=>v+(start[key]-now[key])*span(r)*scale);
+    const xr=bound(shift(x,'x'),x), yr=shift(y,'y');
+    if (!xr || !(span(xr)>0 && span(yr)>0)) return;
+    working={x:xr,y:yr};
+    // Move the paths inside the existing clip. Resample and typeset the
+    // definitive figure on release, including any worker-backed fits.
+    const sx=span(grid.xr)/span(xr), sy=span(grid.yr)/span(yr);
+    const dx=grid.left-sx*grid.px(xr[0]), dy=grid.bottom-sy*grid.py(yr[0]);
+    for (const node of paper.querySelectorAll('g[clip-path] > *')) {
+      node.setAttribute('transform',`matrix(${sx} 0 0 ${sy} ${dx} ${dy})`);
+    }
+    marker.hidden=true;
+  }
+  function finishPan(cancel=false) {
+    const view=working;
+    working=gesture=null;
+    touches.clear();
+    container.classList.remove('panning');
+    if (!view) return;
+    if (!cancel) {onChange(view.x,null,view.y);return;}
+    for (const node of paper.querySelectorAll('g[clip-path] > *')) {
+      node.removeAttribute('transform');
+    }
+    positionMarker();
+  }
+  listen('mousedown',event=>{if (event.button===1) event.preventDefault();});
+  listen('auxclick',event=>{if (event.button===1) event.preventDefault();});
   listen('pointerdown', event => {
-    if (!paper || event.button!==0 || event.target.closest('[data-label]')) return;
+    if (!paper || ![0,1].includes(event.button) || event.target.closest('[data-label]')) return;
+    if (event.button===1) event.preventDefault();
     container.setPointerCapture(event.pointerId);
     readout.hidden=true;
     const start=fraction(event);
-    if (event.pointerType==='touch') {
+    const touch=event.pointerType==='touch';
+    if (touch || event.button===1 || event.shiftKey) {
       touches.set(event.pointerId,start);
-      if (touches.size===2) {
-        pinch=pair();
-        drag=null;
-        selection.hidden=true;
+      if (touches.size>1 || !touch || event.target!==marker) {
+        beginPan();
         return;
       }
     }
-    drag={marker:event.target===marker,id:event.pointerId,start,pan:event.shiftKey};
+    drag={marker:event.target===marker,id:event.pointerId,start};
   });
   listen('pointermove', event => {
     if (!paper) return;
     const pos=fraction(event);
     if (touches.has(event.pointerId)) touches.set(event.pointerId,pos);
-    if (pinch) return;
+    if (gesture) { translate(); return; }
     if (drag) {
-      if (drag.id!==event.pointerId || drag.pan) return;
+      if (drag.id!==event.pointerId) return;
       if (drag.marker) {movePoint(pos.x);return;}
       const {start}=drag;
       selection.hidden=false;
@@ -220,6 +277,7 @@ export function createFigure(container, initial, { resolve, onChange, onMarker, 
       });
       return;
     }
+    if (event.pointerType==='touch') return;
     if (!samples.length) return;
     const index=Math.round(pos.x*(samples[0].x.length-1));
     const x=samples[0].x[index];
@@ -230,35 +288,30 @@ export function createFigure(container, initial, { resolve, onChange, onMarker, 
     readout.hidden=false;
   });
   listen('pointerup', event => {
-    if (pinch && touches.size===2) {
-      const after=pair(), scale=pinch.d/after.d;
-      const shift=(r,key)=>zoom(r,pinch[key],scale).map(x=>x+(pinch[key]-after[key])*span(r)*scale);
-      const x=shift(grid.xr,'x'),y=shift(grid.yr,'y');
-      pinch=null;
-      touches.clear();
-      onChange(x,null,y);
+    if (gesture && touches.has(event.pointerId)) {
+      touches.set(event.pointerId,fraction(event));
+      translate();
+      touches.delete(event.pointerId);
+      if (touches.size) beginPan();
+      else finishPan();
       return;
     }
     touches.delete(event.pointerId);
     if (!drag || event.pointerId!==drag.id) return;
-    const {start,pan,marker:grab}=drag;
+    const {start,marker:grab}=drag;
     const end=fraction(event);
     drag=null;
     selection.hidden=true;
     if (grab) {movePoint(end.x);onMarker?.(point,true);return;}
     const dx=Math.abs(end.u-start.u),dy=Math.abs(end.v-start.v);
-    if (pan) {
-      if (dx+dy<3) return;
-      const shift=(r,key)=>r.map(x=>x+(start[key]-end[key])*span(r));
-      onChange(shift(grid.xr,'x'),null,shift(grid.yr,'y'));
-    } else if (dx>=4 && dy>=4) {
+    if (dx>=4 && dy>=4) {
       onChange(crop(grid.xr,start.x,end.x),null,crop(grid.yr,start.y,end.y));
     }
   });
   listen('pointerleave',()=>{readout.hidden=true;});
-  listen('pointercancel',()=>{drag=pinch=null;touches.clear();selection.hidden=true;});
+  listen('pointercancel',()=>{drag=null;finishPan(true);selection.hidden=true;});
   listen('wheel',event=>{
-    if (!paper) return;
+    if (!paper || gesture) return;
     event.preventDefault();
     axes(event.deltaY>0?1.2:1/1.2,fraction(event));
   });
@@ -282,7 +335,9 @@ export function createFigure(container, initial, { resolve, onChange, onMarker, 
   async function toSVG() {
     let current;
     do { current=ready; await current; } while (current!==ready);
-    return new XMLSerializer().serializeToString(paper);
+    const final=paper.cloneNode(true);
+    for (const node of final.querySelectorAll('g[clip-path] > *')) node.removeAttribute('transform');
+    return new XMLSerializer().serializeToString(final);
   }
   async function canvasAt(dpi) {
     const img = new Image();

@@ -1,7 +1,7 @@
 import { seriesScript } from '../compute/scripts.js';
 import { analysis } from './analysis.js';
 import { readPoints, validPoints } from './data.js';
-import { evaluate, numeric } from './evaluate.js';
+import { validRange, defaultRange, constrainRange, partialSum, withLogOffset } from './thermal.js';
 import { createFigure } from '../figure/figure.js';
 import { presets } from '../figure/layout.js';
 
@@ -9,22 +9,20 @@ export const symbol = v => v === 'beta' ? 'β' : v === 'lambda' ? 'λ' : v;
 import { tex, decimal } from '../ui/math.js';
 import { lineColor, palettes } from './colors.js';
 const dashes = ['none', '5 2', '1 1.8', '5 1.8 1 1.8'];
-const defaultX = v => v === 'T' ? '$T = 1/\\beta$' : v === 'beta' ? '$\\beta$' :
+const defaultX = v => v === 'T' ? '$T$' : v === 'beta' ? '$\\beta$' :
   v === 'lambda' ? '$\\lambda$' : '$'+(String(v).replace(/[^A-Za-z0-9]/g,'') || 'x')+'$';
-const defaultRange = v => v === 'T' ? [1, 4] : [0, 1];
-const valid = (r, v) => Array.isArray(r) && r.length === 2 && r.every(Number.isFinite) &&
-  Number.isFinite(r[1] - r[0]) && r[1] > r[0] && (v !== 'T' || r[0] > 0);
 const label = (value, fallback) => typeof value === 'string' ? value.slice(0, 160) : fallback;
 const $ = id => document.getElementById(id);
 
-export function preview(series, { title, result, name, record, store, download, notice, edit }) {
+export function preview(series, { title, math, result, name, record, store, download, notice, edit }) {
   const chart = document.querySelector('.chart');
   const id = 'series-' + JSON.stringify([result, name]);
   const saved = store.project.figures.find(f => f.id === id);
   const panel = saved?.panels[0];
-  let yRange=valid(panel?.y?.range) ? panel.y.range : null;
-  const fits = analysis({record, name, saved: panel, redraw() { yRange=null; draw(); }, download});
-  $('palette').value=Object.hasOwn(palettes,saved?.palette) ? saved.palette : 'mineral';
+  const free=!!series.logSource;
+  let yRange=validRange(panel?.y?.range) ? panel.y.range : null;
+  const fits = analysis({record, name, argument:defaultX(series.variable).slice(1,-1), logSource:series.logSource, saved: panel, redraw() { yRange=null; draw(); }, download});
+  $('palette').value=Object.hasOwn(palettes,saved?.palette) ? saved.palette : 'contrast';
   let overrides=Object.create(null);
   for (const [key,color] of Object.entries(saved?.overrides || {})) {
     if (/^#[a-f0-9]{6}$/i.test(color)) overrides[key]=color;
@@ -47,10 +45,10 @@ export function preview(series, { title, result, name, record, store, download, 
   }
   $('points').onchange = loadData;
   $('clear-data').onclick = () => { points = null; draw(); };
-  const c = series.coefficients.map(numeric);
+  const c = withLogOffset(series);
   const orders = Array.from({ length: Math.min(4, c.length) }, (_, i) => c.length - i - 1);
   const axes = [new Option(symbol(series.variable), series.variable)];
-  if (series.variable === 'beta') axes.push(new Option('T = 1/β', 'T'));
+  if (series.variable === 'beta') axes.unshift(new Option('T', 'T'));
   $('variable').replaceChildren(...axes);
   $('variable').disabled = axes.length === 1;
   $('axis-select').replaceChildren(...axes.map(axis=>{
@@ -58,7 +56,7 @@ export function preview(series, { title, result, name, record, store, download, 
     tex(defaultX(axis.value).slice(1,-1),b);
     b.dataset.axis=axis.value;
     b.setAttribute('aria-label',symbol(axis.value));
-    b.onclick=()=>{$('variable').value=axis.value;$('variable').onchange();};
+    b.onclick=()=>{if (variable()===axis.value) return; $('variable').value=axis.value;$('variable').onchange();};
     return b;
   }));
   if (axes.some(axis => axis.value === panel?.x?.variable)) $('variable').value = panel.x.variable;
@@ -66,15 +64,14 @@ export function preview(series, { title, result, name, record, store, download, 
   $('preset').value = Object.hasOwn(presets, saved?.preset) ? saved.preset : 'journal-single';
   $('grid').checked = !!saved?.style?.grid;
   $('key').checked = panel?.legend?.show !== false;
-  $('corner').value = panel?.legend?.at?.[0] > .5 ? 'right' : 'left';
-  $('x').value = label(panel?.x?.label, defaultX(variable()));
-  const unit = title === 'Heat Capacity' ? 'C' : title === 'Entropy' ? 'S' : '';
-  $('y').value = label(panel?.y?.label, unit ? '$' + unit + '/k_{\\mathrm B}$' : title.replaceAll('$', ''));
-  const known = {Energy:'E',Susceptibility:'\\chi','Log Partition Function':'\\ln Z',Observable:'\\langle Q\\rangle'};
-  if (panel?.y?.label==null && Object.hasOwn(known,title)) $('y').value='$'+known[title]+'$';
+  $('corner').value = !panel?.legend || panel.legend.auto ? 'auto' : panel.legend.at?.[0] > .5 ? 'right' : 'left';
+  const savedLabel=panel?.x?.label;
+  $('x').value = label(savedLabel==='$T = 1/\\beta$'?'$T$':savedLabel, defaultX(variable()));
+  $('y').value = label(panel?.y?.label, math?'$'+math+'$':title.replaceAll('$',''));
   $('note').value = label(panel?.annotations?.[0]?.text, '');
   $('dpi').value = saved?.dpi === 600 ? '600' : '300';
-  let range = valid(panel?.x?.range, variable()) ? panel.x.range : defaultRange(variable());
+  const bound=(r,previous)=>constrainRange(r,variable(),free,previous);
+  let range = bound(panel?.x?.range) || defaultRange(variable(),free);
   let figure;
   let at = panel?.markers?.[0]?.value;
   $('evaluate').checked = Number.isFinite(at) || $('analysis').open;
@@ -87,7 +84,7 @@ export function preview(series, { title, result, name, record, store, download, 
     const t = variable() === 'T' ? 1 / at : at;
     fits.refresh(t, $('analysis').open);
     if (on && fits.size) $('values').textContent=fits.size+' selected fits · See the Padé table for values';
-    else if (on) $('values').replaceChildren(...orders.filter(n=>!hidden.has(n)).map(n=>tex('S_{'+n+'}='+decimal(evaluate(c,t,n)))));
+    else if (on) $('values').replaceChildren(...orders.filter(n=>!hidden.has(n)).map(n=>tex('S_{'+n+'}='+decimal(partialSum(c,t,n,free)))));
     if (commit) draw();
   }
   $('evaluate').onchange = () => marker(at, true);
@@ -119,25 +116,29 @@ export function preview(series, { title, result, name, record, store, download, 
     const { order, variable } = source;
     const x = Array.from({ length: 401 }, (_, j) => a + (b - a) * (j / 400));
     if (source.kind === 'approximant') return fits.curve(source, x);
-    return { x, y: x.map(t => evaluate(c, variable === 'T' ? 1 / t : t, order)) };
+    return { x, y: x.map(t => partialSum(c, variable === 'T' ? 1 / t : t, order, free)) };
   }
 
   function change(next, field, vertical=null) {
     if (field) { edit(field); return; }
-    next ??= defaultRange(variable());
-    if (!valid(next, variable())) {
-      notice(new Error('Use an increasing interval. Temperature must be positive.'));
-      return;
-    }
-    if (vertical && !valid(vertical)) return;
+    next ??= defaultRange(variable(),free);
+    next=bound(next,range);
+    if (!next || (vertical && !validRange(vertical))) { syncRange(); return; }
     yRange=vertical;
     range = next;
     draw();
   }
-  function draw() {
-    for (const b of $('axis-select').children) b.setAttribute('aria-pressed',String(b.dataset.axis===variable()));
+  function syncRange() {
+    const min=variable()==='T'||free ? Number.MIN_VALUE : variable()==='beta' ? 0 : null;
+    for (const id of ['from','to','point']) {
+      if (min==null) $(id).removeAttribute('min'); else $(id).min=min;
+    }
     $('from').value = range[0];
     $('to').value = range[1];
+  }
+  function draw() {
+    for (const b of $('axis-select').children) b.setAttribute('aria-pressed',String(b.dataset.axis===variable()));
+    syncRange();
     const preset = $('preset').value;
     const [width, height, fontSize] = presets[preset];
     $('dimensions').textContent = width + ' × ' + height + ' in · ' + fontSize + ' pt';
@@ -148,12 +149,12 @@ export function preview(series, { title, result, name, record, store, download, 
       panels: [{
         id: 'a', x: { range, variable: variable(), label: $('x').value }, y: { range: yRange, label: $('y').value },
         markers: $('evaluate').checked ? [{id: 'x0', axis: 'x', value: at}] : [],
-        legend: { show: $('key').checked, at: [$('corner').value === 'right' ? .68 : .055, .09] },
+        legend: { show: $('key').checked, auto:$('corner').value==='auto', at: [$('corner').value === 'right' ? .68 : .055, .09] },
         annotations: $('note').value.trim() ? [{ text: $('note').value, at: [.5, .09] }] : [],
         traces: orders.map((order, i) => ({
           id: String(order), kind: 'line', hidden: hidden.has(order),
           source: { kind: 'partial-sum', result, series: name, variable: variable(), order },
-          label: '$n = ' + order + '$', style: { width: .95, dash: dashes[i] }
+          label: '$n = ' + order + '$', style: { width: i===0?1.15:1, dash: dashes[i] }
         }))
       }]
     };
@@ -182,17 +183,25 @@ export function preview(series, { title, result, name, record, store, download, 
       spec.panels[0].traces.push({ id: 'data', kind: 'points', hidden: !visible, label: 'Data',
         source: { kind: 'data', variable: units, data: points }, style: {color: '#111111', width: .75, dash: 'none'} });
     }
-    $('save-script').onclick = () => download(name + '.py', new Blob([seriesScript(name, spec)], {type: 'text/plain'}));
+    $('save-script').onclick = () => download(name + '.py', new Blob([seriesScript(name, spec, series.logSource)], {type: 'text/plain'}));
     buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(!hidden.has(orders[i]))));
     if (figure) {
       figure.update(spec);
       store.apply({ figures: [...store.project.figures.filter(f => f.id !== id), spec] });
-    } else figure = createFigure(chart, spec, { resolve, onChange: change, onError: notice, onMarker: marker });
+    } else figure = createFigure(chart, spec, { resolve, bound, onChange: change, onError: notice, onMarker: marker });
     marker(at, false);
   }
   for (const key of ['x','y','note']) $(key).onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
-  $('variable').onchange = () => { $('x').value = defaultX(variable()); change(); };
-  $('from').onchange = $('to').onchange = () => change([$('from').valueAsNumber, $('to').valueAsNumber]);
+  $('variable').onchange = () => {
+    $('x').value = defaultX(variable());
+    at=$('evaluate').checked && Number.isFinite(at) && at>0?1/at:undefined;
+    change();
+  };
+  $('from').onchange = $('to').onchange = () => {
+    const lo=$('from').valueAsNumber, hi=$('to').valueAsNumber;
+    if ((variable()==='T'||free) && lo<=0) {syncRange();return;}
+    change([variable()==='beta'?Math.max(0,lo):lo,hi]);
+  };
   $('reset').onclick = () => change();
   for (const key of ['preset','grid','key','corner','x','y','note','dpi']) $(key).onchange = draw;
   for (const format of ['SVG','PDF','PNG','TIFF']) {

@@ -45,13 +45,21 @@ def _exchange(value, parameters):
             for i in range(3)]
 
 
+class _Handles(dict):
+    """Keep oriented links and exchange handles for bond measurements."""
+
+    def __init__(self):
+        super().__init__()
+        self.bonds = {}
+
+
 def build_model(spec, overrides=None):
     if spec["schema"] != 1:
         raise ValueError("Unsupported model schema")
     lattice = spec["cell"]
     cell = glc.unit_cell(*lattice["vectors"], dimension=lattice.get("dimension"),
                          coordinates=lattice.get("coordinates", "cartesian"))
-    handles, sites = {}, {}
+    handles, sites = _Handles(), {}
     for item in spec["sites"]:
         key = item["id"]
         if key in handles:
@@ -68,13 +76,24 @@ def build_model(spec, overrides=None):
         if overrides.keys() - parameters.keys():
             raise ValueError("Unknown parameter override")
         parameters.update(overrides)
-    for bond in spec["bonds"]:
-        model.add_exchange(handles[bond["a"]], handles[bond["b"]], bond["shift"],
-                           _exchange(bond["J"], parameters))
+    for index, bond in enumerate(spec["bonds"]):
+        link = cell.bond(handles[bond["a"]], handles[bond["b"]], bond["shift"])
+        term = model.add_exchange(link, _exchange(bond["J"], parameters))
+        handles.bonds[bond.get("id", str(index))] = (link, term)
     return model, handles
 
 
 def _operator(spec, handles):
+    if spec["kind"] in ("bond_energy", "bond"):
+        selected = spec.get("bonds", list(handles.bonds))
+        if not selected or any(key not in handles.bonds for key in selected):
+            raise ValueError("Select existing exchange bonds for this measurement")
+        links, terms = zip(*(handles.bonds[key] for key in selected))
+        if spec["kind"] == "bond_energy":
+            return glc.bond_energy(terms)
+        return glc.bond_operator(links, tensor=spec["tensor"])
+    if spec["kind"] == "onsite":
+        return glc.onsite(spec["matrices"])
     weights = spec.get("weights")
     if weights is not None:
         weights = {handles[key]: value for key, value in weights.items()}
@@ -120,6 +139,8 @@ def build_calculation(model, handles, run_spec):
             calc.add_susceptibility(item["first"], item.get("second"))
         elif kind == "covariances":
             calc.add_covariances(momenta=item.get("momenta"), pairs=item.get("pairs"))
+        elif kind == "static_response":
+            calc.add_static_response(_operator(item["operator"], handles), kind="field")
         elif kind == "excitations":
             calc.add_excitations(levels=item.get("levels"), momenta=item.get("momenta"))
         elif kind == "dynamical_structure_factor":
@@ -162,7 +183,7 @@ def load(text, sites_text=None):
     classical = ("schema_version" not in result and result.get("backend") == "high_temperature"
                  and result.get("arithmetic") == "floating"
                  and result.get("classical", {}).get("schema") == "v1")
-    if not (result.get("schema_version") == 1 or classical) or not result.get("series"):
+    if not (result.get("schema_version") == 1 or classical or isinstance(result, glc.ExactResult)) or not result.get("series"):
         raise ValueError("Unsupported GLC result")
     if not isinstance(result["series"], dict) or not isinstance(result.get("backend"), str):
         raise ValueError("Unsupported GLC result")
@@ -172,7 +193,7 @@ def load(text, sites_text=None):
 
 
 ACCESSORS = {
-    "series": glc.Result.series,
+    "series": lambda r, name: r.series(name),
     "energy": lambda r: r.energy,
     "energy_per_cell": lambda r: r.energy_per_cell,
     "heat_capacity": glc.Result.heat_capacity,
@@ -190,6 +211,8 @@ def series(result, accessor, args):
     if accessor not in ACCESSORS:
         raise ValueError("Unknown series accessor")
     s = ACCESSORS[accessor](result, **args)
+    if isinstance(s, glc.ExactSeries):
+        s = s.to_numeric()
     try:
         decimals = list(map(str, s.coefficients_decimal))
     except ValueError:
@@ -246,6 +269,8 @@ class Session:
             return series(self.results[request["handle"]], request["accessor"], request.get("args", {}))
         if op in ("table", "approximant"):
             s = self.results[request["handle"]].series(request["name"])
+            if isinstance(s, glc.ExactSeries):
+                s = s.to_numeric()  # Include the saved logarithmic constant in thermal fits.
             dlog = request.get("dlog", False)
             if op == "table":
                 return s.pade_table(at=request["at"], max_degree=request["degree"], dlog=dlog)

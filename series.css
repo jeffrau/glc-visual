@@ -257,3 +257,36 @@ button[aria-pressed=true]:not(.switch button,.list-button,#legend button) { back
 #bond-editor .formula, #site-form .formula { overflow-x: auto; }
 #bond-editor .tensor, #site-form .tensor { flex: 1; }
 #model-error:not(:empty) { padding: 6px; background: var(--red-tint); }
+
+.chart { cursor: crosshair; }
+.chart.panning, .chart.panning * { cursor: grabbing; }
+#free-note,#free-fit { margin: 6px 0; color: var(--muted); font-size:var(--text-small); }
+
+#measures, #measure-summary { font-size:var(--text-small); }
+#measures .row, #measures input, #measures select, #measures button { font-size: inherit; }
+#measures .formula, #measure-summary .formula { overflow-x:auto; overflow-y:hidden; padding-block:3px; }
+#measures #thermal > span:first-child { max-width: 60%; }
+#operator-form:not(:empty) { margin-top:8px; padding:6px 10px; border:1px solid var(--hairline); background:var(--card); }
+#operator-form label { display:block; padding:3px 0; }
+#operator-form .tensor { flex:1; }
+#operator-form .tensor .number { max-width:100%; width:100%; }
+#operator-form .row button[aria-pressed] { flex:1; padding-block:1px; }
+#probes .list-button { padding-block:4px; }
+#add-probe { display:grid; grid-template-columns:1fr 1fr; gap:5px; }
+#add-probe button { text-align:left; }
+.onsite-table { max-height:250px; overflow:auto; }
+.onsite-table .row { display:grid; grid-template-columns:1fr 1fr 1fr; text-align:center; }
+.onsite-table .row > .numeric { width:auto; }
+
+.plot-help { text-align:center; color:var(--muted); font-size:var(--text-small); margin-top:4px; }
+.plot-help span + span { display:none; }
+@media (pointer:coarse) {
+  .plot-help span:first-child { display:none; }
+  .plot-help span + span { display:inline; }
+}
+@media(max-width:760px) {
+  .plot-help { font-size:var(--text-tiny); margin:1px 0; }
+  #values:not([hidden]) + .plot-help { display:none; }
+  .range { font-size:var(--text-small); }
+  .range input[type=number] { font-size:inherit; }
+}

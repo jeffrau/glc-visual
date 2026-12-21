@@ -14,7 +14,7 @@ export function rows(s) {
   const values = s.coefficients.map(numeric);
   return values.map((v, n) => {
     const ratio = v / values[n - 1];
-    return [n, s.tokens[n], Number.isFinite(ratio) ? String(+ratio.toPrecision(9)) : '—',
+    return [n-(s.logSource?1:0), s.tokens[n], Number.isFinite(ratio) ? String(+ratio.toPrecision(9)) : '—',
       v === 0 ? '0' : v < 0 ? '−' : '+'];
   });
 }

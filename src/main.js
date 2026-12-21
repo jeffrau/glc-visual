@@ -1,5 +1,5 @@
 import { runWorkspace } from './compute/run.js';
-import { tex, typeset } from './ui/math.js';
+import { tex, typeset, operatorTex } from './ui/math.js';
 import { sideHandle } from './ui/panes.js';
 import { drawLattice } from './ui/lattices.js';
 import { tree, seriesName, defaultSeries, readResult } from './io/results.js';
@@ -89,12 +89,40 @@ function stage(plot) {
 $('#plot').onclick = () => stage(true);
 $('#table').onclick = () => stage(false);
 
+function seriesLabel(result,key) {
+  const stem=key.replace(/_per_(site|cell)$/,'');
+  const response=result.thermal_response;
+  const names=response?.names || [result.input?.observable?.name];
+  const op=stem.match(/^observable(?:_(\d+))?$/);
+  const pair=stem.match(/^susceptibility(?:_(\d+)_(\d+))?$/);
+  if (op || pair) {
+    const a=names[(op||pair)[1]||0], b=pair && names[pair[2]||0];
+    const text=op?'Expectation':'Susceptibility';
+    const label=a && (op || b) ? a+(b&&b!==a?' × '+b:'') : '';
+    const title=label && names.length>1 ? text+' · '+label : text;
+    const math=op?'\\langle '+operatorTex(a||'Q')+'\\rangle':
+      label?'\\chi_{'+operatorTex(a)+(a===b?'':','+operatorTex(b))+'}':'\\chi';
+    return {title,math,heading:title===text ? null : text};
+  }
+  const structure=stem.match(/^static_structure_q(\d+)_probe(\d+)$/);
+  if (structure) {
+    const index=+structure[2], q=+structure[1];
+    const name=result.input?.static_structure?.probes?.[index]?.name||names[index]||'Q';
+    return {title:'Covariance · '+name+' · q'+(q+1), heading:'Covariance', math:'C_{'+operatorTex(name)+'}(\\mathbf q_{'+(q+1)+'})'};
+  }
+  const title=seriesName(key);
+  const symbols = { 'Heat Capacity':'C/k_{\\mathrm B}', Entropy:'S/k_{\\mathrm B}',
+    'Free Energy':'F', Energy:'E', 'Log Partition Function':'\\ln Z' };
+  return {title,math:Object.hasOwn(symbols,title)?symbols[title]:null};
+}
+
 function renderSeries(name) {
   const { result, record } = current;
   const series = result.series[name];
-  const title = seriesName(name);
+  const {title,math,heading} = seriesLabel(result,name);
   document.title = title + ' · GLC';
-  $('#title').textContent = title;
+  $('#title').textContent = heading || title;
+  if (heading) $('#title').append(' ',tex(math));
   const per = name.endsWith('_per_cell') ? 'cell' : 'site';
   for (const option of ['site', 'cell']) {
     const button = $('#' + option);
@@ -107,13 +135,13 @@ function renderSeries(name) {
   for (const [group, names] of tree(result, per)) {
     $('#tree').append(el('h3', group));
     for (const key of names) {
-      const link = el('a', seriesName(key));
+      const label=seriesLabel(result,key);
+      const link = el('a', label.heading || label.title);
+      if (label.heading) link.setAttribute('aria-label',label.title);
       link.href = seriesPath(openKey, record.id, key);
       link.title = key;
       link.setAttribute('aria-current', String(key === name));
-      const symbols = { 'Heat Capacity': 'C/k_{\\mathrm B}', Entropy: 'S/k_{\\mathrm B}',
-        Energy:'E', Susceptibility:'\\chi', 'Log Partition Function':'\\ln Z' };
-      if (symbols[link.textContent]) link.append(tex(symbols[link.textContent]));
+      if (label.math) link.append(tex(label.math));
       $('#tree').append(link);
     }
   }
@@ -121,12 +149,14 @@ function renderSeries(name) {
   const digits = result.arithmetic_decimal_digits;
   for (const [key, value] of [
     ['GLC', result.software_version], ['Expansion', result.backend.replaceAll('_', ' ')],
-    ['Variable', symbol(series.variable)], ['Known order', series.known_order],
+    ['Series variable', symbol(series.variable)], ['Known order', series.known_order],
     ['Normalization', series.normalization],
     ['Solver arithmetic', (result.arithmetic || 'floating') + (digits ? ' · ' + digits + ' digits' : '')]
   ]) $('#facts').append(el('dt', key), el('dd', value));
 
   if (['beta','lambda'].includes(series.variable)) tex('\\'+series.variable,$('#facts dd:nth-of-type(3)'));
+  show('#free-note',!!series.logSource);
+  show('#free-fit',!!series.logSource);
   const values = rows(series);
   $('#coefficients').replaceChildren();
   for (const row of values) {
@@ -148,10 +178,10 @@ function renderSeries(name) {
   $('#python').onclick = () => copy('[' + series.tokens.map(v =>
     v.includes('/') ? "Fraction('" + v + "')" : v).join(', ') + ']');
   $('#tex').onclick = () => copy(['\\begin{tabular}{rr}', '$n$ & $a_n$ \\\\',
-    ...series.tokens.map((v, i) => i + ' & $' + v + '$ \\\\'), '\\end{tabular}'].join('\n'));
+    ...values.map(([power,v]) => power + ' & $' + v + '$ \\\\'), '\\end{tabular}'].join('\n'));
   selected = name;
   active?.destroy();
-  active = preview(series, { title, name, record, result: record.id, store, download, notice,
+  active = preview(series, { title, math, name, record, result: record.id, store, download, notice,
     edit(field) {
       selectTab('figure');
 

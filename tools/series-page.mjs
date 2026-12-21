@@ -48,7 +48,10 @@ try {
       assert.equal(await page.locator('#coefficients tr').count(), 10);
       assert.equal(await page.locator('#title').textContent(), 'Heat Capacity');
       await page.waitForFunction(() => document.querySelector('.chart svg') && !document.querySelector('.chart text'));
+      assert.equal(await page.inputValue('#variable'),'T');
+      assert.equal(await page.inputValue('#x'),'$T$');
       await shot('-series');
+      await page.click('[data-axis=beta]');
       await page.click('#figure');
       await page.fill('#note', 'Square $S=1/2$');
       await page.press('#note','Tab');

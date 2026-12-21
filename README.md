@@ -12,15 +12,21 @@ Choose Add bond and click two sites, including translated copies, or type their 
 
 **Run** keeps the same lattice in view. Choose a high-temperature, high-field, Ising or local-product expansion. Set the order and reference, choose measurements, and set enumeration and memory limits. Inspect input shows the request GLC will receive. Save Python exports the calculation for native use. Run opens the result in a new local project. History lists completed calculations. Open saved result reuses a matching input at the same solver revision.
 
+In **Measure**, each operator has an editable name and a live formula. For spin projections and magnetic moments, choose a direction and select sites or enter weights. For bond correlations, choose a tensor and the bonds it acts on. Bond energy uses the exchange already in the model. For a general on-site observable, edit the upper triangle of a Hermitian matrix at each quantum site. This editor supports local dimensions up to 32.
+
+For thermal runs, choose means alone or add all, diagonal or selected susceptibility pairs. Equal-time covariances take a list of momenta. The other expansions offer an expectation, a static response, excitations and a dynamical structure factor, subject to GLC's restrictions for each expansion.
+
 **Series** opens results from Run, a dropped GLC result file or a saved project. Inspect coefficients, compare partial sums, change site or cell normalization, or expand Diagnostics. Open model for editing restores the model and calculation options saved with an app run. For imported results, editable inputs depend on the native model data available. Open inside a project adds another result. For grouped calculations, select the companion `<result>.json.sites.json` together with the result.
+
+Thermal plots open on $T$. Use the $T$ and $\beta$ buttons beneath the plot to switch axes. The plot keeps $\beta$ nonnegative and excludes zero where the function is singular. Free Energy is derived from the log partition function, with the leading Laurent coefficient at order −1. Curve labels show the truncation order of the original series. Free-energy Padé curves and tables transform fits of the log partition function. The original result file is unchanged.
 
 Expand Padé table to start the analysis worker. Drag the marker or step with its arrow keys. Choose cells to plot fits. Dlog-Padé plots the logarithmic derivative. Save Table includes rejection reasons. Spread among fits is not a statistical uncertainty.
 
-Drag a rectangle over the plot to zoom both axes, Shift-drag to pan and double-click to reset. Evaluate moves a marker across the curves. The Figure tab sets colours, size, legend, grid and labels. Use dollar signs around math. Compare with Data accepts numeric CSV files with columns x,y, optional Δy or both Δx and Δy. Data hide automatically when you change the horizontal variable. SVG and PDF embed STIX 2 glyphs as paths. PNG and TIFF support 300 and 600 dpi. Figure settings are stored separately per series. The exported Matplotlib script takes the saved result path as its first argument.
+Drag a rectangle over the plot to zoom both axes. Hold the middle mouse button or Shift while dragging to pan. On a touch screen, pan with one finger and pinch with two. Double-click or use Reset to restore the initial range. Evaluate moves a marker across the curves. Use the Figure tab to choose a palette, override individual curve colours and set size, legend, grid and labels. Use dollar signs around math. Compare with Data accepts numeric CSV files with columns x,y, optional Δy or both Δx and Δy. Data hide automatically when you change the horizontal variable. SVG and PDF embed STIX 2 glyphs as paths. PNG and TIFF support 300 and 600 dpi. Figure settings are stored separately per series. The exported Matplotlib script takes the saved result path as its first argument.
 
 **Projects** lists recent projects and three examples. The draft model is kept in local storage. Original result files, run snapshots and figure settings stay in IndexedDB. Save project exports a compressed `.glcproj` archive. Reopening an archive creates an independent local copy. Clearing site data removes local copies.
 
-Structure-file import, symmetry reduction, general onsite operators, parameter sweeps, NLCE and full offline operation remain future work.
+Structure-file import, symmetry reduction, parameter sweeps, NLCE and full offline operation remain future work.
 
 **Browser benchmark.** Check the square Heisenberg antiferromagnet, classical planar ferromagnet and alternating chain, exercise a solver limit, and time orders 6, 8 and 9. Downloadable results are the original files written by `glc.Result.save`. Keep the chain's site map beside its result.
 
@@ -47,6 +53,7 @@ npm run benchmark
 npx playwright install --with-deps chromium firefox webkit
 npm run test:browsers
 node tools/series-page.mjs
+node tools/interactive.mjs
 npm run build
 ```
 
