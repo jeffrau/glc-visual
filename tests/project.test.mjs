@@ -95,3 +95,12 @@ test('interface colors use Vista tokens', async () => {
     if (name !== '--sheet-room') assert.ok(css.includes(name + ':'), name);
   }
 });
+
+test('manual bonds and their reverse share a translation class', async () => {
+  const {sameBond} = await import('../src/model/lattices.js');
+  const bond = {a:'0',b:'1',shift:[-1,0,0]};
+  assert.ok(sameBond(bond,bond));
+  assert.ok(sameBond(bond,{a:'1',b:'0',shift:[1,0,0]}));
+  assert.ok(!sameBond(bond,{a:'1',b:'0',shift:[-1,0,0]}));
+  assert.ok(!sameBond(bond,{a:'1',b:'1',shift:[1,0,0]}));
+});

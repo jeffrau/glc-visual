@@ -212,6 +212,17 @@ class Session:
         op = request["op"]
         if op == "capabilities":
             return capabilities()
+        if op == "shells":
+            spec = request["model"]
+            lattice = spec["cell"]
+            cell = glc.unit_cell(*lattice["vectors"], dimension=lattice["dimension"],
+                                 coordinates=lattice["coordinates"])
+            ids = []
+            for site in spec["sites"]:
+                cell.add_site(site["position"])
+                ids.append(site["id"])
+            return [[dict(a=ids[b.a.index], b=ids[b.b.index], shift=list(b.shift))
+                     for b in glc.neighbours(cell, shell)] for shell in range(1, 4)]
         if op == "check":
             calc = calculation(request["run"])
             return dict(description=calc.describe(), request=glc.native_input(calc.request()))

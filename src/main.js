@@ -341,6 +341,7 @@ $('#remove').onclick = async () => {
 };
 runWorkspace({
   read, download,
+  currentRun() { return store?.project.runs.find(run => run.result === current?.record.id); },
   open(key, id) { location.hash = path(key, 'series', id); },
   async save(reply, run) {
     await schemas;

@@ -18,6 +18,7 @@
       <circle cx="17" cy="8" r="3"/><circle cx="17" cy="21" r="3"/><circle cx="30" cy="21" r="3"/></g>
     </svg>GLC</a>
     <span id="project"></span>
+    <button id="build-model" class="top-button">Model</button>
     <button id="new-run" class="top-button">Run</button>
     <button id="open" class="top-button">Open</button>
     <button id="save" class="top-button" hidden>Save</button>
@@ -38,8 +39,45 @@
               <option value="square">Square Heisenberg</option>
               <option value="planar">Classical planar</option>
               <option value="dimer">Alternating chain</option>
+              <option value="custom">Build from lattice…</option>
             </select></label>
             <p id="kind"></p>
+          </div>
+        </div>
+        <div id="model-editor" hidden>
+          <div class="projection">
+            <svg id="structure" viewBox="0 0 380 300" aria-label="Lattice projection"></svg>
+            <label>Rotate <input id="azimuth" type="range" min="-180" max="180" value="0"></label>
+            <p id="link-info"></p>
+          </div>
+          <div>
+            <div class="buttons">
+              <label>Lattice <select id="lattice"></select></label>
+              <label>Spin <select id="spin"><option>1/2</option><option>1</option><option>3/2</option><option>2</option><option>5/2</option></select></label>
+            </div>
+            <h3>Neighbour Shells</h3>
+            <div id="shells"></div>
+            <p>Changing a shell sets all its bonds to the same isotropic exchange.</p>
+            <details id="manual">
+              <summary>Add a Bond</summary>
+              <div class="buttons">
+                <label>From <select id="bond-a"></select></label>
+                <label>To <select id="bond-b"></select></label>
+              </div>
+              <div id="shift"></div>
+              <button type="button" id="add-bond">Add Bond</button>
+              <span id="bond-message" role="status"></span>
+            </details>
+            <div id="matrix-editor" hidden>
+              <h3>Individual Bond</h3>
+              <label>Sites and shift <select id="link"></select></label>
+              <p>Choose a bond here or in the view. Edit its 3 × 3 exchange matrix in Cartesian coordinates.</p>
+              <div id="tensor"></div>
+              <div class="buttons">
+                <button type="button" id="isotropic">Set J to Jxx</button>
+                <button type="button" id="omit">Remove Bond</button>
+              </div>
+            </div>
           </div>
         </div>
         <div class="inputs">

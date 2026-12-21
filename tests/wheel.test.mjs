@@ -1,4 +1,5 @@
 import { runScript } from '../src/compute/scripts.js';
+import { lattices, latticeModel, displacement, shellLinks } from '../src/model/lattices.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { read, example, loadRuntime } from '../tools/node-runtime.mjs';
@@ -8,6 +9,26 @@ test('the packaged Wasm solver passes the native bridge suite', async () => {
   assert.equal(capabilities.glcCommit, (await read('tools/glc-revision')).trim());
   assert.equal(capabilities.arithmetic, 'quad');
   assert.equal(capabilities.has_quad, false);
+  const coordination = { chain:2, ladder:3, square:4, triangular:6, honeycomb:3, kagome:4,
+    shastry:4, cubic:6, bcc:8, fcc:12, diamond:4, pyrochlore:6 };
+  for (const key of Object.keys(lattices)) {
+    const model = latticeModel(key);
+    const reply = dispatch({op:'shells', model});
+    assert.equal(reply.type, 'done', reply.error?.traceback);
+    const groups = shellLinks(key, reply.value);
+    assert.equal(2*groups[0].length / model.sites.length, coordination[key], key);
+    for (const [shell,bonds] of groups.entries()) {
+      const lengths = bonds.map(b => Math.hypot(...displacement(model,b)));
+      assert.ok(Math.max(...lengths) - Math.min(...lengths) < 1e-9, key + shell);
+      if (shell === 0) model.bonds = bonds.map(b => ({ ...b, J: 1 }));
+    }
+    const run = { schema:1, id:key, model:model.id, modelSnapshot:model,
+      expansion:{ kind:'high_temperature', order:2 } };
+    const result = dispatch({ op:'run', run });
+    assert.equal(result.type, 'done', key + ': ' + result.error?.message);
+    const cv = JSON.parse(result.value.text).series.heat_capacity_over_kB_per_site;
+    assert.equal(cv.coefficients[2], 3*coordination[key]/32, key);
+  }
   const run = await example('square');
   const reply = dispatch({ op: 'check', run });
   assert.equal(reply.type, 'done', reply.error?.traceback);

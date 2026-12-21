@@ -136,3 +136,30 @@ small { font-size: var(--text-small); }
   .viewing #project { font-size: 0; }
   #run-dialog { padding: 12px; }
 }
+
+#run-dialog.building { width: min(880px, 96vw); }
+.building .model-choice { padding-block: 6px; }
+.building .model-choice > div { display: flex; gap: 14px; align-items: center; }
+.building .model-choice select { display: inline-block; width: auto; }
+#model-editor { border-block: 1px solid var(--hairline); display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 18px; padding: 10px 0; margin-bottom: 12px; font-size: var(--text-small); }
+#model-editor h3 { margin: 8px 0 4px; }
+#model-editor p { color: var(--muted); margin-block: 5px; }
+#model-editor :is(select,input,button) { font-size: inherit; }
+#model-editor .projection { background: var(--card); text-align: center; padding: 10px; }
+#structure { width: 100%; }
+#shells { display: grid; grid-template-columns: 1fr 5em; gap: 4px; align-items: center; }
+#tensor { display: grid; grid-template-columns: repeat(3,1fr); gap: 3px; margin-bottom: 8px; }
+#azimuth { vertical-align: middle; }
+@media(max-width:760px) {
+  #build-model { display: none; }
+  #model-editor { grid-template-columns: 1fr; }
+  #structure { max-height: 190px; }
+}
+
+.building #run-lattice { display: none; }
+
+#shift { display: grid; grid-template-columns: repeat(3,1fr); gap: 4px; margin-bottom: 8px; }
+#shift input { width: 100%; }
+#manual { border-block: 1px solid var(--hairline); padding: 6px 0; }
+#manual summary { cursor: pointer; font-weight: bold; }
+#manual .buttons { margin-top: 6px; }

@@ -5,6 +5,7 @@ Each module worker owns one interpreter and processes one JSON request at a time
 | Operation | Fields | Response value |
 | --- | --- | --- |
 | init, capabilities | None | Versions, solver revision, arithmetic, feature flags, wheel size and idle Wasm bytes |
+| shells | model | GLC neighbour links in the first three shells of the model cell, before selecting any subset |
 | check | run | Description and JSON-ready native request |
 | run | run | Original GLC result text, optional sitesText, solver seconds |
 | load | text, optional sitesText | Worker-local handle, backend, series names, observable names |
