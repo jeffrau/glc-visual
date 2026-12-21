@@ -1,0 +1,10 @@
+{
+  "type": "object", "required": ["schema", "id", "model", "modelSnapshot", "expansion"],
+  "properties": {
+    "schema": {"const": 1}, "id": {"type": "string", "minLength": 1}, "model": {"type": "string"},
+    "modelSnapshot": {"$ref": "model.json"},
+    "expansion": {"type": "object", "required": ["kind", "order"], "properties": {
+      "kind": {"type": "string"}, "order": {"type": "integer", "minimum": 0}
+    }}
+  }
+}

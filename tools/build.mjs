@@ -12,7 +12,9 @@ for (const { file, sha256 } of manifest.wheels) {
   if (digest !== sha256) throw new Error('Wheel checksum mismatch');
 }
 for (const file of [
-  'index.html', 'style.css', 'katex-stix.css', 'LICENSE',
+  'index.html', 'benchmark.html', 'sw.js', 'series.css', 'style.css', 'katex-stix.css', 'LICENSE',
+  ...['result','run','project','model','figure'].map(x => 'schemas/' + x + '.json'),
+  ...['square','planar','dimer','dimer.json.sites'].map(x => 'examples/results/' + x + '.json'),
   'examples/square.json', 'examples/planar.json', 'examples/dimer.json',
   'py/glcapp/__init__.py', 'py/glcapp/bridge.py', 'wheels/manifest.json',
   ...manifest.wheels.map(w => 'wheels/' + w.file)
@@ -21,7 +23,7 @@ for (const file of [
   await copyFile(file, out + '/' + file);
 }
 await build({
-  entryPoints: ['src/benchmark.js', 'workers/glc-worker.js'],
+  entryPoints: ['src/main.js', 'src/benchmark.js', 'workers/glc-worker.js'],
   outbase: '.', outdir: out, bundle: true, format: 'esm', target: 'es2022',
   define: { PUBLISHED: 'true' }
 });

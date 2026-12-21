@@ -1,0 +1,380 @@
+{
+  "analytic_bicyclic_embeddings": 12,
+  "analytic_pendant_cycle_embeddings": 0,
+  "arithmetic_decimal_digits": 33,
+  "backend": "high_temperature",
+  "bridge_response_kernels": 60,
+  "cluster_count": 34833,
+  "cluster_limit_counts": "translation classes",
+  "cluster_orbits": 34833,
+  "clusters_pruned": 26050,
+  "coefficient_convention": "coefficient[n] multiplies variable^n; ordinary Taylor coefficients",
+  "computed_order": 9,
+  "enumeration": {
+    "accepted_extensions": 60631,
+    "candidate_extensions": 180391,
+    "deferred_onsite_sources": true,
+    "worker_threads": 1
+  },
+  "enumeration_reduction": "translation classes",
+  "finite_traces": 95,
+  "forbidden_weight_relative_residual": 2.7406688455424007e-35,
+  "forbidden_weight_residual": 2.7459548035208636e-35,
+  "input": {
+    "expansion": {
+      "kind": "high_temperature",
+      "order": 9
+    },
+    "limits": {
+      "max_local_workspace_bytes": 1073741824,
+      "max_support_workspace_bytes": 1073741824,
+      "threads": 1
+    },
+    "model": {
+      "bonds": [
+        {
+          "J": [
+            [
+              1.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              1.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              1.0
+            ]
+          ],
+          "a": 0,
+          "b": 0,
+          "delta": [
+            -1,
+            0,
+            0
+          ]
+        },
+        {
+          "J": [
+            [
+              1.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              1.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              1.0
+            ]
+          ],
+          "a": 0,
+          "b": 0,
+          "delta": [
+            0,
+            -1,
+            0
+          ]
+        }
+      ],
+      "dimension": 2,
+      "lattice": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "mu_b": 1,
+      "name": "Square Heisenberg antiferromagnet",
+      "sites": [
+        {
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "twice_spin": 1
+        }
+      ]
+    },
+    "observable": {
+      "direction": [
+        0,
+        0,
+        1
+      ],
+      "kind": "spin",
+      "name": "mz"
+    },
+    "symmetry": {
+      "enabled": false
+    }
+  },
+  "kernel_batching": {
+    "cluster_limit": 0,
+    "evaluated_kernels": 0,
+    "largest_kernel_batch": 0,
+    "nonempty_batches": 0
+  },
+  "kernel_cache": {
+    "entries": 159,
+    "estimated_bytes": 167920,
+    "hits": 8624,
+    "key_kind": "exact colored interaction graph, reduced thermal weight",
+    "misses": 159
+  },
+  "known_thermal_prefixes": {
+    "embeddings": 61,
+    "enabled": true,
+    "maximum_absolute_residual": 4.443368646108247e-36,
+    "maximum_relative_residual": 4.43753385863369e-36
+  },
+  "model": "Square Heisenberg antiferromagnet",
+  "phase_seconds": {
+    "enumeration": 0.14324059
+  },
+  "schema_version": 1,
+  "series": {
+    "energy_per_cell": {
+      "coefficients": [
+        -0.0,
+        -0.375,
+        -0.09375,
+        0.0546875,
+        0.048828125,
+        -0.00634765625,
+        -0.021134440104166666,
+        -0.0027881440662202383,
+        0.00816250755673363
+      ],
+      "known_order": 8,
+      "normalization": "per translation cell",
+      "variable": "beta"
+    },
+    "energy_per_site": {
+      "coefficients": [
+        -0.0,
+        -0.375,
+        -0.09375,
+        0.0546875,
+        0.048828125,
+        -0.00634765625,
+        -0.021134440104166666,
+        -0.0027881440662202383,
+        0.00816250755673363
+      ],
+      "known_order": 8,
+      "normalization": "per spin site, averaged over the basis",
+      "variable": "beta"
+    },
+    "entropy_over_kB_per_cell": {
+      "coefficients": [
+        0.6931471805599453,
+        0.0,
+        -0.1875,
+        -0.0625,
+        0.041015625,
+        0.0390625,
+        -0.005289713541666667,
+        -0.018115234375,
+        -0.0024396260579427082,
+        0.007255562272652116
+      ],
+      "known_order": 9,
+      "normalization": "per translation cell",
+      "variable": "beta"
+    },
+    "entropy_over_kB_per_site": {
+      "coefficients": [
+        0.6931471805599453,
+        0.0,
+        -0.1875,
+        -0.0625,
+        0.041015625,
+        0.0390625,
+        -0.005289713541666667,
+        -0.018115234375,
+        -0.0024396260579427082,
+        0.007255562272652116
+      ],
+      "known_order": 9,
+      "normalization": "per spin site, averaged over the basis",
+      "variable": "beta"
+    },
+    "heat_capacity_over_kB_per_cell": {
+      "coefficients": [
+        0.0,
+        0.0,
+        0.375,
+        0.1875,
+        -0.1640625,
+        -0.1953125,
+        0.03173828125,
+        0.126806640625,
+        0.019517008463541666,
+        -0.06530006045386905
+      ],
+      "known_order": 9,
+      "normalization": "per translation cell",
+      "variable": "beta"
+    },
+    "heat_capacity_over_kB_per_site": {
+      "coefficients": [
+        0.0,
+        0.0,
+        0.375,
+        0.1875,
+        -0.1640625,
+        -0.1953125,
+        0.03173828125,
+        0.126806640625,
+        0.019517008463541666,
+        -0.06530006045386905
+      ],
+      "known_order": 9,
+      "normalization": "per spin site, averaged over the basis",
+      "variable": "beta"
+    },
+    "log_partition_per_cell": {
+      "coefficients": [
+        0.6931471805599453,
+        0.0,
+        0.1875,
+        0.03125,
+        -0.013671875,
+        -0.009765625,
+        0.0010579427083333333,
+        0.0030192057291666668,
+        0.0003485180082775298,
+        -0.0009069452840815145
+      ],
+      "known_order": 9,
+      "normalization": "per translation cell",
+      "variable": "beta"
+    },
+    "log_partition_per_site": {
+      "coefficients": [
+        0.6931471805599453,
+        0.0,
+        0.1875,
+        0.03125,
+        -0.013671875,
+        -0.009765625,
+        0.0010579427083333333,
+        0.0030192057291666668,
+        0.0003485180082775298,
+        -0.0009069452840815145
+      ],
+      "known_order": 9,
+      "normalization": "per spin site, averaged over the basis",
+      "variable": "beta"
+    },
+    "observable_per_cell": {
+      "coefficients": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "known_order": 8,
+      "normalization": "per translation cell",
+      "variable": "beta"
+    },
+    "observable_per_site": {
+      "coefficients": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "known_order": 8,
+      "normalization": "per spin site, averaged over the basis",
+      "variable": "beta"
+    },
+    "susceptibility_per_cell": {
+      "coefficients": [
+        0.0,
+        0.25,
+        -0.25,
+        0.125,
+        -0.041666666666666664,
+        0.016927083333333332,
+        -0.009244791666666667,
+        0.0019911024305555554,
+        0.0006285652281746032
+      ],
+      "known_order": 8,
+      "normalization": "per translation cell",
+      "variable": "beta"
+    },
+    "susceptibility_per_site": {
+      "coefficients": [
+        0.0,
+        0.25,
+        -0.25,
+        0.125,
+        -0.041666666666666664,
+        0.016927083333333332,
+        -0.009244791666666667,
+        0.0019911024305555554,
+        0.0006285652281746032
+      ],
+      "known_order": 8,
+      "normalization": "per spin site, averaged over the basis",
+      "variable": "beta"
+    }
+  },
+  "sites_per_cell": 1,
+  "software_version": "0.31.0",
+  "source_convention": "H(source)=H-source*Q; susceptibility=d<Q>/d(source)",
+  "spin_reversal": {
+    "enabled": true,
+    "largest_dense_block": 70,
+    "paired_component_embeddings": 224,
+    "split_component_embeddings": 81
+  },
+  "symmetry": {
+    "candidate_operations": 0,
+    "clusters_reused": 0,
+    "enabled": false,
+    "spin_action": "site permutation with spin coordinates held fixed",
+    "verified_operations": 1
+  },
+  "thermal_leaf_component_bound": true,
+  "thermal_order_bound_zeros": true,
+  "weight_storage": {
+    "omitted_exact_zero": 26062,
+    "sparse": true,
+    "stored": 8771
+  },
+  "worker_threads": 1
+}

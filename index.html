@@ -3,73 +3,106 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>GLC · Browser Benchmark</title>
+  <title>GLC · General Linked Cluster</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="katex-stix.css">
   <link rel="stylesheet" href="style.css">
-  <script type="module" src="src/benchmark.js"></script>
+  <link rel="stylesheet" href="series.css">
+  <script type="module" src="src/main.js"></script>
 </head>
-<body data-state="idle">
+<body>
   <header class="topbar">
-    <a class="brand" href="./"><svg width="34" height="30" viewBox="0 0 34 30" aria-hidden="true">
+    <a class="brand" href="#/" aria-label="GLC home"><svg width="34" height="30" viewBox="0 0 34 30" aria-hidden="true">
       <path d="M4 21V8H17V21H30M4 21H17" stroke="currentColor" stroke-width="1.6" fill="none"/>
       <g fill="currentColor"><circle cx="4" cy="21" r="3"/><circle cx="4" cy="8" r="3"/>
       <circle cx="17" cy="8" r="3"/><circle cx="17" cy="21" r="3"/><circle cx="30" cy="21" r="3"/></g>
     </svg>GLC</a>
-    <a href="https://github.com/jeffrau/glc-visual">Source</a>
-    <a href="https://github.com/jeffrau/glc/tree/main/docs/python">Python Guide</a>
+    <span id="project"></span>
+    <button id="open" class="top-button">Open</button>
+    <button id="save" class="top-button" hidden>Save</button>
+    <a id="home" href="#/" hidden>Home</a>
+    <a class="start-link" href="benchmark.html">Benchmark</a>
+    <a class="start-link source" href="https://github.com/jeffrau/glc-visual">Source</a>
+    <input id="files" hidden type="file" accept=".glcproj,.json" multiple>
   </header>
-  <main>
-    <h1>Browser Benchmark</h1>
-    <p class="lead">Check three linked-cluster expansions against known results, then time the square-lattice Heisenberg model on this device. Each calculation runs on one core in a Web Worker.</p>
-    <div class="actions">
-      <button id="run">Run Benchmark</button><button id="cancel" hidden>Cancel</button>
-      <span id="status" role="status">Python loads when you start.</span>
-    </div>
-    <div class="columns">
-      <section>
-        <h2>Reference Calculations</h2>
-        <article id="square">
-          <svg viewBox="0 0 100 78" aria-hidden="true"></svg>
-          <div><h3>Square Heisenberg Antiferromagnet</h3>
-            <p><i>S</i> = ½ &nbsp;·&nbsp; <i>J</i> = 1 &nbsp;·&nbsp; Order 4</p>
-            <p>Heat capacity and susceptibility</p><div class="files"></div></div>
-          <span class="outcome">Pending</span>
-        </article>
-        <article id="planar">
-          <svg viewBox="0 0 100 78" aria-hidden="true"></svg>
-          <div><h3>Classical Planar Ferromagnet</h3>
-            <p>Unit spins &nbsp;·&nbsp; <i>J</i> = −1 &nbsp;·&nbsp; Order 6</p>
-            <p>In-plane susceptibility</p><div class="files"></div></div>
-          <span class="outcome">Pending</span>
-        </article>
-        <article id="dimer">
-          <svg viewBox="0 0 100 78" aria-hidden="true"></svg>
-          <div><h3>Alternating Heisenberg Chain</h3>
-            <p><i>J</i><sub>1</sub> = 1 &nbsp;·&nbsp; <i>J</i><sub>2</sub> = 0.3 &nbsp;·&nbsp; Order 4</p>
-            <p>Dimer energy and zone-boundary modes</p><div class="files"></div></div>
-          <span class="outcome">Pending</span>
-        </article>
-        <p id="recovery">A deliberate cluster limit tests whether Python can catch a solver error and run the next calculation.</p>
-      </section>
-      <section>
-        <h2>Square-Lattice Timings</h2>
-        <table><thead><tr><th>Order</th><th>Median Time</th><th>Result</th></tr></thead>
-          <tbody id="timings"></tbody>
-        </table>
-        <p class="note">Median of three runs per order, including the uniform spin susceptibility. Times exclude startup and saving.</p>
-        <h2>Runtime</h2>
-        <dl>
-          <dt>GLC</dt><dd id="version">—</dd>
-          <dt>Pyodide</dt><dd id="pyodide">—</dd>
-          <dt>Startup</dt><dd id="cold">—</dd>
-          <dt>Idle Wasm Memory</dt><dd id="memory">—</dd>
-          <dt>Wheel Size</dt><dd id="size">—</dd>
-        </dl>
-      </section>
-    </div>
-    <details id="details" hidden><summary>Benchmark Report</summary><pre id="report"></pre></details>
-    <footer>GLC uses software binary128 for its main arithmetic in this build. The standard Python interface saves floating coefficients at double precision. Automatic symmetry reduction is off.</footer>
+  <div id="notice" role="alert" hidden><span></span><button aria-label="Dismiss">×</button></div>
+  <main id="start">
+    <h1>General Linked Cluster</h1>
+    <p class="lead">Explore the series from a GLC calculation. Open a saved result or choose an example to compare successive orders and inspect the coefficients.</p>
+    <button id="drop">
+      <svg viewBox="0 0 32 32" width="36" height="36" aria-hidden="true">
+        <path d="M16 3v17m-7-7 7 7 7-7M4 20v7h24v-7" fill="none" stroke="currentColor" stroke-width="1.6"/>
+      </svg>
+      <strong>Choose a Result or Project File</strong>
+      <span>Drop GLC .json files or a .glcproj archive here</span>
+    </button>
+    <section id="recents" hidden><h2>Recent Projects</h2><div id="list"></div></section>
+    <section><h2>Example Results</h2>
+      <div id="examples">
+        <a class="start-card" href="#/example/square"><svg viewBox="0 0 100 78" aria-hidden="true"></svg>
+          <strong>Square Heisenberg</strong><span>Antiferromagnet · <i>S</i> = ½</span><small>High temperature · Order 9</small></a>
+        <a class="start-card" href="#/example/planar"><svg viewBox="0 0 100 78" aria-hidden="true"></svg>
+          <strong>Classical Planar</strong><span>Square ferromagnet · <i>J</i> = −1</span><small>High temperature · Order 6</small></a>
+        <a class="start-card" href="#/example/dimer"><svg viewBox="0 0 100 78" aria-hidden="true"></svg>
+          <strong>Alternating Chain</strong><span>Heisenberg dimers · <i>J</i>₂ / <i>J</i>₁ = 0.3</span><small>Local product · Order 4</small></a>
+      </div>
+    </section>
+    <details class="privacy"><summary>Your files never leave your device</summary>
+      <p>Projects and original results are kept in this browser’s IndexedDB. Save a project file to keep a copy before clearing site data or switching devices. Include the matching .sites.json file when opening a grouped calculation.</p>
+    </details>
   </main>
+  <div class="viewer" hidden>
+    <div class="viewer-stage">
+      <div class="stage-head">
+        <h1 id="title"></h1>
+        <div role="group" aria-label="Main view" class="switch">
+          <button id="plot">Partial Sums</button><button id="table">Coefficients</button>
+        </div>
+      </div>
+      <div id="graph">
+        <div class="chart"></div><div id="legend"></div>
+        <div class="range">
+          <label>Variable <select id="variable"></select></label>
+          <label>From <input type="number" id="from" step="any"></label>
+          <label>To <input type="number" id="to" step="any"></label>
+          <button id="reset">Reset</button>
+        </div>
+      </div>
+      <div id="numbers" hidden>
+        <table><thead><tr><th><i>n</i></th><th>Coefficient</th><th>Ratio to Previous</th><th>Sign</th></tr></thead>
+          <tbody id="coefficients"></tbody>
+        </table>
+        <div class="copy"><button id="csv">Save CSV</button><button id="python">Copy Python List</button><button id="tex">Copy LaTeX Table</button><span role="status" id="copied"></span></div>
+      </div>
+    </div>
+    <aside class="viewer-side">
+      <div class="side-tabs">
+        <div class="side-pages switch" role="tablist" aria-label="Result views">
+          <button role="tab" id="series" aria-controls="browse" class="active">Series</button>
+          <button role="tab" id="diagnostics" aria-controls="metadata">Diagnostics</button>
+        </div>
+      </div>
+      <div id="browse" role="tabpanel">
+        <details class="side-section" open><summary>Result</summary>
+          <select id="result" aria-label="Result"></select>
+          <dl id="facts"></dl>
+          <div class="buttons"><button id="download">Save Result</button><button id="map" hidden>Site Map</button><button id="remove">Delete</button></div>
+          <p id="missing-map" hidden>Include the matching .sites.json file when opening this result to keep physical site assignments.</p>
+        </details>
+        <details class="side-section" open><summary>Series</summary>
+          <div id="per" role="group" aria-label="Normalization" class="switch">
+            <button id="site">Per Site</button><button id="cell">Per Cell</button>
+          </div>
+          <nav id="tree" aria-label="Available series"></nav>
+        </details>
+        <details class="side-section"><summary>Project</summary>
+          <label>Name <input type="text" id="rename" maxlength="160"></label>
+          <div class="buttons"><button id="undo">Undo</button><button id="redo">Redo</button></div>
+          <p id="saved" role="status"></p>
+        </details>
+      </div>
+      <div id="metadata" role="tabpanel" hidden></div>
+    </aside>
+  </div>
 </body>
 </html>

@@ -1,6 +1,10 @@
 # GLC Visual
 
-A static browser interface for [General Linked Cluster](https://github.com/jeffrau/glc). The first page runs the real Python package in a Web Worker with Pyodide. No account, server-side computation or analytics are involved.
+A static browser interface for [General Linked Cluster](https://github.com/jeffrau/glc). The Series workspace opens saved GLC results directly. The benchmark runs the real Python package in a Web Worker with Pyodide. No account, server-side computation or analytics are involved.
+
+**Explore results.** Drop a GLC result or open a saved example. Switch between site and cell normalizations, compare partial sums, inspect coefficient ratios and review diagnostics. Use Open inside a project to add another result. Grouped calculations have an optional companion named `<result>.json.sites.json`. Select it together with the result.
+
+Original files and recent projects stay in IndexedDB. Save exports a compressed `.glcproj` archive containing the project and every result. Reopening an archive creates an independent local copy. Clearing site data removes browser-local copies.
 
 **Browser benchmark.** Check the square Heisenberg antiferromagnet, classical planar ferromagnet and alternating chain, exercise a solver limit, and time orders 6, 8 and 9. Downloadable results are the original files written by `glc.Result.save`. Keep the chain's site map beside its result.
 
@@ -17,7 +21,7 @@ tools/build-wheel.sh
 npm run dev
 ```
 
-Open [localhost](http://127.0.0.1:8000/). The server uses the npm copy of Pyodide on loopback. Published builds load that same version from jsDelivr. The SDK and cross-build environment download on the first wheel build. Ordinary page edits need no rebuild.
+Open [localhost](http://127.0.0.1:8000/). The server uses the npm copy of Pyodide on loopback. Published builds load that same version from jsDelivr. The SDK and cross-build environment download on the first wheel build. Ordinary page edits need no rebuild. Run `node tools/samples.mjs` after updating the solver to refresh the example result files from the pinned wheel.
 
 ## Checks
 
@@ -26,6 +30,7 @@ npm test
 npm run benchmark
 npx playwright install --with-deps chromium firefox webkit
 npm run test:browsers
+node tools/series-page.mjs
 npm run build
 ```
 

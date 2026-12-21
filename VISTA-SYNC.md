@@ -6,3 +6,5 @@ All imports below are from [Vista at 03b1f18](https://github.com/jeffrau/vista/t
 | --- | --- |
 | `style.css` | Kept the design tokens, base rules and top bar. Added styles for the benchmark. |
 | `katex-stix.css` | Provenance comment only. |
+| `src/ui/panes.js`, `src/ui/sheet.js` | Provenance comments only. Covered by the browser tests. |
+| `sw.js` | Scope the network-first cache to this project and its CDN dependencies. |

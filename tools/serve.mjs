@@ -12,7 +12,7 @@ export async function serve(port = 0) {
   const server = createServer(async (request, response) => {
     const path = request.url.split('?')[0].slice(1) || 'index.html';
     try {
-      if (!/^(index\.html|[\w-]+\.css|(?:src|workers|examples|py\/glcapp|wheels|node_modules\/pyodide)\/[\w./-]+)$/.test(path)
+      if (!/^(index\.html|benchmark\.html|sw\.js|[\w-]+\.css|(?:src|workers|schemas|examples|py\/glcapp|wheels|node_modules\/pyodide)\/[\w./-]+)$/.test(path)
           || path.includes('..') || !types[extname(path)]) throw new Error();
       const data = await readFile(path);
       response.writeHead(200, { 'Content-Type': types[extname(path)], 'Cache-Control': 'no-store' });

@@ -1,0 +1,332 @@
+import { bottomSheet } from './ui/sheet.js';
+import { sideHandle } from './ui/panes.js';
+import { drawLattice } from './ui/lattices.js';
+import { tree, seriesName, defaultSeries, readResult } from './io/results.js';
+import { rows } from './series/evaluate.js';
+import { preview, symbol } from './series/plot.js';
+import { loadSchemas, validate } from './core/schema.js';
+import { createStore, makeProject, pack, unpack, resultRecord } from './core/store.js';
+import { getProject, getResult, persist, recent } from './core/database.js';
+
+const $ = selector => document.querySelector(selector);
+const el = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
+const show = (selector, visible) => { $(selector).hidden = !visible; };
+const path = (...parts) => '#/p/' + parts.map(encodeURIComponent).join('/');
+const seriesPath = (key, id, series) => path(key, 'series', id, series);
+const examples = ['square', 'planar', 'dimer'];
+let openKey, store, current, sheet, epoch = 0;
+let timer, pendingSave;
+const viewer = $('.viewer');
+sideHandle(viewer);
+for (const [i, svg] of [...document.querySelectorAll('.start-card svg')].entries()) drawLattice(svg, examples[i]);
+
+function notice(error) {
+  $('#notice span').textContent = error.message || String(error);
+  show('#notice', true);
+}
+$('#notice button').onclick = () => show('#notice', false);
+async function read(path) {
+  const reply = await fetch(path);
+  if (!reply.ok) throw new Error('Unable to load ' + path);
+  return reply.text();
+}
+const schemas = loadSchemas(read);
+function download(name, blob) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(typeof blob === 'string' ? new Blob([blob], { type: 'application/json' }) : blob);
+  a.download = name.replace(/[\\/:*?"<>|]/g, '-');
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+}
+function saveName() {
+  $('#project').textContent = $('#rename').value = store.project.name;
+  $('#undo').disabled = !store.canUndo;
+  $('#redo').disabled = !store.canRedo;
+}
+async function flush() {
+  clearTimeout(timer);
+  if (!pendingSave) return;
+  const { key, project } = pendingSave;
+  pendingSave = null;
+  try {
+    await persist(key, project);
+    if (key === openKey && !pendingSave) $('#saved').textContent = 'Saved on this device';
+  } catch (error) {
+    $('#saved').textContent = 'Save failed';
+    notice(error);
+  }
+}
+function schedule(project) {
+  saveName();
+  $('#saved').textContent = 'Saving…';
+  pendingSave = { key: openKey, project };
+  clearTimeout(timer);
+  timer = setTimeout(flush, 500);
+}
+window.addEventListener('pagehide', flush);
+document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
+$('#rename').onchange = e => {
+  const name = e.target.value.trim();
+  if (name && name !== store.project.name) store.apply({ name });
+  else saveName();
+};
+$('#undo').onclick = () => store.undo();
+$('#redo').onclick = () => store.redo();
+
+function selectTab(tab) {
+  for (const button of document.querySelectorAll('[role=tab]')) {
+    const on = button.id === tab;
+    button.classList.toggle('active', on);
+    button.setAttribute('aria-selected', String(on));
+    document.getElementById(button.getAttribute('aria-controls')).hidden = !on;
+  }
+}
+for (const tab of document.querySelectorAll('[role=tab]')) tab.onclick = () => selectTab(tab.id);
+function stage(plot) {
+  show('#graph', plot);
+  show('#numbers', !plot);
+  $('#plot').setAttribute('aria-pressed', String(plot));
+  $('#table').setAttribute('aria-pressed', String(!plot));
+}
+$('#plot').onclick = () => stage(true);
+$('#table').onclick = () => stage(false);
+
+function renderSeries(name) {
+  const { result, record } = current;
+  const series = result.series[name];
+  const title = seriesName(name);
+  document.title = title + ' · GLC';
+  $('#title').textContent = title;
+  const per = name.endsWith('_per_cell') ? 'cell' : 'site';
+  for (const option of ['site', 'cell']) {
+    const button = $('#' + option);
+    const target = name.replace(/_per_(site|cell)$/, '_per_' + option);
+    button.setAttribute('aria-pressed', String(per === option));
+    button.disabled = target === name || !Object.hasOwn(result.series, target);
+    button.onclick = () => { location.hash = seriesPath(openKey, record.id, target); };
+  }
+  $('#tree').replaceChildren();
+  for (const [group, names] of tree(result, per)) {
+    $('#tree').append(el('h3', group));
+    for (const key of names) {
+      const link = el('a', seriesName(key));
+      link.href = seriesPath(openKey, record.id, key);
+      link.title = key;
+      link.setAttribute('aria-current', String(key === name));
+      link.onclick = () => sheet.set('peek');
+      $('#tree').append(link);
+    }
+  }
+  $('#facts').replaceChildren();
+  const digits = result.arithmetic_decimal_digits;
+  for (const [key, value] of [
+    ['GLC', result.software_version], ['Expansion', result.backend.replaceAll('_', ' ')],
+    ['Variable', symbol(series.variable)], ['Known order', series.known_order],
+    ['Normalization', series.normalization],
+    ['Solver arithmetic', (result.arithmetic || 'floating') + (digits ? ' · ' + digits + ' digits' : '')]
+  ]) $('#facts').append(el('dt', key), el('dd', value));
+
+  const values = rows(series);
+  $('#coefficients').replaceChildren();
+  for (const row of values) {
+    const tr = $('#coefficients').insertRow();
+    for (const value of row) tr.insertCell().textContent = value;
+  }
+  $('#copied').textContent = '';
+  $('#csv').onclick = () => download(name + '.csv', new Blob([
+    'n,coefficient,ratio,sign\n' + values.map(row => row.join(',')).join('\n') + '\n'
+  ], { type: 'text/csv' }));
+  const copy = async value => {
+    try { await navigator.clipboard.writeText(value); $('#copied').textContent = 'Copied'; }
+    catch (error) { notice(error); }
+  };
+  $('#python').onclick = () => copy('[' + series.tokens.map(v =>
+    v.includes('/') ? "Fraction('" + v + "')" : v).join(', ') + ']');
+  $('#tex').onclick = () => copy(['\\begin{tabular}{rr}', '$n$ & $a_n$ \\\\',
+    ...series.tokens.map((v, i) => i + ' & $' + v + '$ \\\\'), '\\end{tabular}'].join('\n'));
+  $('#reset').onclick = preview(series, { title, chart: $('.chart'), legend: $('#legend'),
+    from: $('#from'), to: $('#to'), variable: $('#variable') });
+}
+
+function renderResult() {
+  const { result, record } = current;
+  $('#result').replaceChildren(...store.project.results.map(ref =>
+    new Option(ref.name || ref.id, ref.id, false, ref.id === record.id)));
+  $('#result').onchange = e => { location.hash = path(openKey, 'series', e.target.value); };
+  const file = result.model + '.json';
+  $('#download').onclick = () => download(file, record.text);
+  show('#map', !!record.sitesText);
+  $('#map').onclick = () => download(file + '.sites.json', record.sitesText);
+  show('#missing-map', !!result.local_schema && !record.sitesText);
+  $('#metadata').replaceChildren();
+  const remaining = Object.create(null);
+  for (const [key, value] of Object.entries(result)) {
+    if (key === 'series') continue;
+    if (!value || typeof value !== 'object') { remaining[key] = value; continue; }
+    const detail = document.createElement('details');
+    detail.className = 'side-section';
+    detail.append(el('summary', seriesName(key)));
+    // A hopping table can dwarf all scalar series combined.
+    detail.ontoggle = () => {
+      if (detail.open && detail.childElementCount === 1) detail.append(el('pre', JSON.stringify(value, null, 2)));
+    };
+    $('#metadata').append(detail);
+  }
+  $('#metadata').prepend(el('pre', JSON.stringify(remaining, null, 2)));
+}
+
+async function openSeries(key, resultId, name, token) {
+  if (openKey !== key) {
+    const item = await getProject(key);
+    if (token !== epoch) return;
+    if (!item) throw new Error('This project is not stored on this device.');
+    validate('project', item.project);
+    store = createStore(item.project, schedule);
+    openKey = key;
+    current = null;
+    saveName();
+    selectTab('series');
+    stage(true);
+  }
+  resultId ||= store.project.results[0].id;
+  if (current?.record.id !== resultId) {
+    const record = await getResult(key, resultId);
+    if (token !== epoch) return;
+    if (!record) throw new Error('Result not found in this project.');
+    current = { record, result: readResult(record.text, record.sitesText) };
+    renderResult();
+  }
+  if (!Object.hasOwn(current.result.series, name)) {
+    name = defaultSeries(current.result);
+    history.replaceState(null, '', seriesPath(key, resultId, name));
+  }
+  show('#start', false);
+  viewer.hidden = false;
+  document.body.classList.add('viewing');
+  if (!sheet) sheet = bottomSheet($('.viewer-side'));
+  renderSeries(name);
+}
+
+async function recentProjects() {
+  const items = await recent();
+  $('#list').replaceChildren();
+  show('#recents', !!items.length);
+  for (const item of items) {
+    const { key, project } = item;
+    const row = document.createElement('div');
+    const link = el('a', project.name);
+    link.href = path(key, 'series', project.results[0].id);
+    link.append(el('span', new Date(item.updated).toLocaleDateString()));
+    const remove = el('button', '×');
+    remove.setAttribute('aria-label', 'Delete ' + project.name);
+    remove.onclick = async () => {
+      if (!confirm('Delete ' + project.name + ' and all its results from this browser?')) return;
+      try { await persist(key, null, [], project.results.map(r => r.id)); await recentProjects(); }
+      catch (error) { notice(error); }
+    };
+    row.append(link, remove);
+    $('#list').append(row);
+  }
+}
+
+async function addResults(entries, existing = false) {
+  await flush();
+  const project = existing ? store.project : makeProject(entries[0].ref.name);
+  const key = existing ? openKey : project.id;
+  const updated = { ...project, results: [...project.results, ...entries.map(e => e.ref)] };
+  await persist(key, updated, entries.map(e => e.record));
+  if (existing) openKey = null;
+  return seriesPath(key, entries[0].ref.id, defaultSeries(entries[0].result));
+}
+
+async function route() {
+  const token = ++epoch;
+  try {
+    await Promise.all([schemas, flush()]);
+    if (token !== epoch) return;
+    const [, page, key, area, id, name] = location.hash.split('/').map(decodeURIComponent);
+    if (page === 'example' && examples.includes(key)) {
+      const url = 'examples/results/' + key + '.json';
+      const [text, map] = await Promise.all([read(url), key === 'dimer' ? read(url + '.sites.json') : null]);
+      if (token !== epoch) return;
+      const target = await addResults([resultRecord(text, map)]);
+      if (token !== epoch) return;
+      history.replaceState(null, '', target);
+      return route();
+    }
+    if (page === 'p' && area === 'series') {
+      await openSeries(key, id, name, token);
+      if (token !== epoch) return;
+    } else {
+      document.body.classList.remove('viewing');
+      document.title = 'GLC · General Linked Cluster';
+      openKey = store = current = null;
+      viewer.hidden = true;
+      show('#start', true);
+      $('#project').textContent = '';
+      await recentProjects();
+    }
+    for (const node of document.querySelectorAll('.start-link')) node.hidden = !viewer.hidden;
+    show('#home', !viewer.hidden);
+    show('#save', !viewer.hidden);
+  } catch (error) {
+    notice(error);
+    if (location.hash !== '#/') location.hash = '#/';
+  }
+}
+
+async function openFiles(files) {
+  if (!files.length) return;
+  try {
+    await schemas;
+    show('#notice', false);
+    if (files.some(f => /\.glcproj$/i.test(f.name))) {
+      if (files.length !== 1) throw new Error('Open one project archive at a time.');
+      const { project, records } = await unpack(files[0]);
+      const key = crypto.randomUUID();
+      await persist(key, project, records);
+      location.hash = path(key, 'series', project.results[0].id);
+      return;
+    }
+    const byName = new Map(files.map(file => [file.name, file]));
+    const results = files.filter(file => !file.name.endsWith('.sites.json'));
+    if (files.some(f => f.name.endsWith('.sites.json') && !byName.has(f.name.slice(0, -11)))) {
+      throw new Error('Open the site map together with its matching result.');
+    }
+    const entries = await Promise.all(results.map(async file =>
+      resultRecord(await file.text(), await byName.get(file.name + '.sites.json')?.text())));
+    location.hash = await addResults(entries, !!store);
+  } catch (error) { notice(error); }
+}
+
+$('#files').onchange = e => { openFiles([...e.target.files]); e.target.value = ''; };
+$('#open').onclick = $('#drop').onclick = () => $('#files').click();
+window.addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('dropping'); });
+window.addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('dropping'); });
+window.addEventListener('drop', e => {
+  e.preventDefault();
+  document.body.classList.remove('dropping');
+  openFiles([...e.dataTransfer.files]);
+});
+$('#save').onclick = async () => {
+  try {
+    const { project } = store;
+    const records = await Promise.all(project.results.map(ref => getResult(openKey, ref.id)));
+    download(project.name + '.glcproj', await pack(project, records));
+  } catch (error) { notice(error); }
+};
+$('#remove').onclick = async () => {
+  const id = current.record.id;
+  const results = store.project.results.filter(ref => ref.id !== id);
+  if (!confirm(results.length ? 'Delete this result?' : 'Delete this project and its only result?')) return;
+  try {
+    await flush();
+    const key = openKey;
+    await persist(key, results.length ? { ...store.project, results } : null, [], [id]);
+    openKey = null;
+    location.hash = results.length ? path(key, 'series', results[0].id) : '#/';
+  } catch (error) { notice(error); }
+};
+window.addEventListener('hashchange', route);
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(notice);
+route();

@@ -1,0 +1,85 @@
+[hidden] { display: none !important; }
+.topbar { flex: none; gap: 14px; }
+.topbar .brand { margin-right: 0; }
+#project { flex: 1; font-size: var(--text-page); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button, select, input { font: inherit; font-size: var(--text); color: inherit; background: var(--paper); padding: 3px 8px; border: 1px solid var(--rule); border-radius: var(--radius); max-width: 100%; min-width: 0; }
+button:hover { background: var(--hover); }
+button:disabled { color: var(--muted); cursor: default; }
+.top-button { background: transparent; border-color: var(--bar-rule); padding: 2px 10px; }
+.top-button:hover { background: var(--dark); }
+#notice { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 5px 20px; font-size: var(--text); background: var(--red-tint); overflow-wrap: anywhere; }
+#drop { margin: 24px 0 0; width: 100%; display: grid; justify-items: center; gap: 4px; padding: 24px; border: 1px dashed var(--rule); background: var(--card); }
+#drop:hover, .start-card:hover, #list a:hover { background: var(--light); }
+body.dropping::before { content: "Drop to Open"; position: fixed; inset: 14px; background: var(--veil); border: 2px dashed var(--ink); display: grid; place-items: center; pointer-events: none; z-index: 12; font-size: var(--text-hero); }
+#drop strong, .start-card strong { font-size: var(--text-title); }
+#drop span, small, .privacy, #list span, #saved { color: var(--muted); }
+#start h2 { margin: 24px 0 10px; border-color: var(--hairline); }
+#examples { display: grid; gap: 12px; grid-template-columns: repeat(3,1fr); }
+.start-card { display: grid; justify-items: center; background: var(--card); border: 1px solid var(--hairline); border-radius: var(--radius-box); padding: 12px 5px 16px; text-decoration: none; text-align: center; font-size: var(--text); }
+.start-card svg { width: 140px; max-width: 100%; margin-bottom: 4px; }
+small { font-size: var(--text-small); }
+.privacy { font-size: var(--text); }
+#list > div, #list a { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#list a { flex: 1; text-decoration: none; padding-block: 6px; overflow-wrap: anywhere; }
+#list span { font-size: var(--text-small); flex: none; }
+#list button { border: 0; }
+.viewing { overflow: hidden; }
+.viewer { position: relative; display: grid; flex: 1; min-height: 0; grid-template-columns: minmax(0,1fr) min(60%,var(--side-width)); gap: 12px; padding: 12px; background: var(--light); font-size: var(--text); }
+.viewer-stage, .viewer-side { background: var(--paper); border-radius: var(--radius-box); min-width: 0; min-height: 0; overflow: auto; }
+.viewer-stage { display: flex; flex-direction: column; padding: 12px 18px; }
+.stage-head, .buttons, .range, #legend, .copy { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; }
+.stage-head { border-bottom: 1px solid var(--hairline); padding-bottom: 10px; justify-content: space-between; }
+#title { font-size: var(--text-heading); overflow-wrap: anywhere; }
+.switch { display: flex; background: var(--light); padding: 2px; border-radius: var(--radius-box); }
+.switch button { flex: 1 0 auto; border: 0; background: transparent; padding: 2px 9px; white-space: nowrap; }
+.switch button:is(.active,[aria-pressed=true]) { background: var(--paper); box-shadow: var(--shadow-raised); }
+.viewer-side { padding: 0 12px 12px; overflow-wrap: anywhere; }
+.side-tabs { position: sticky; top: 0; background: var(--paper); padding: 10px 0; }
+.side-width { position: absolute; width: 12px; top: 12px; bottom: 12px; right: calc(var(--side-width) + 12px); cursor: col-resize; touch-action: none; }
+.side-width::after { content: ""; position: absolute; inset: 46% 4px; background: var(--rule); border-radius: var(--radius); }
+.side-width:hover::after, .side-width.dragging::after { background: var(--dark); }
+.side-section { margin: 0; border-top: 1px solid var(--hairline); padding-bottom: 8px; }
+.side-section summary { font-weight: bold; padding: 7px 0; }
+.side-section button, .side-section input, .side-section select, #metadata pre { font-size: var(--text-small); }
+#rename, #result { width: 100%; }
+#rename { margin: 6px 0; }
+#facts { grid-template-columns: auto minmax(0,1fr); }
+#facts dd, #facts dt, #tree h3, #missing-map { font-size: var(--text-small); }
+#facts dt, #tree h3 { color: var(--muted); }
+#tree h3 { margin: 10px 0 2px; }
+#tree a { text-decoration: none; display: block; padding: 4px 7px; border-radius: var(--radius); }
+#tree a:hover, #legend button:hover { background: var(--hover); }
+#tree a[aria-current=true] { background: var(--chosen); }
+#metadata pre { white-space: pre-wrap; margin: 0; }
+#numbers { overflow-x: auto; }
+#numbers td { padding: 8px; font-variant-numeric: tabular-nums; }
+.copy { margin-top: 14px; }
+#graph { display: flex; flex: 1; flex-direction: column; }
+.chart { display: grid; align-items: center; flex: 1; min-height: 220px; }
+.chart svg { display: block; width: 100%; max-height: 65vh; }
+#legend, .range { justify-content: center; }
+#legend button { display: flex; gap: 6px; align-items: center; border: 0; }
+#legend button[aria-pressed=false] { opacity: .5; text-decoration: line-through; }
+.range { padding-top: 12px; margin-top: 10px; border-top: 1px solid var(--hairline); }
+.range input { width: 6em; }
+.sheet-grip { display: none; }
+@media(max-width: 760px) {
+  #examples { grid-template-columns: 1fr; }
+  .start-card { grid-template-columns: 30% 1fr; }
+  .start-card svg { grid-row: span 3; max-width: 100px; }
+  .topbar { gap: 8px; padding: 9px 12px; }
+  .brand { font-size: var(--text-heading); }
+  .source { display: none; }
+  #project { font-size: var(--text-small); }
+  .viewer { display: block; padding: 6px 6px var(--sheet-room,54px); }
+  .viewer-stage { height: 100%; padding: 8px; }
+  .viewer-side { position: fixed; inset: auto 0 0; z-index: 5; box-shadow: var(--shadow-sheet); border-radius: 12px 12px 0 0; }
+  .viewer-side[data-sheet=peek] { overflow: hidden; }
+  .side-tabs { touch-action: none; padding: 6px 0; }
+  .sheet-grip { display: block; width: 36px; height: 4px; border-radius: var(--radius); background: var(--rule); margin: 0 auto 6px; }
+  .side-width { display: none; }
+  .range input { width: 4.8em; }
+  #numbers td, #numbers th { font-size: var(--text-small); padding: 6px 2px; overflow-wrap: anywhere; }
+  #list span { display: none; }
+  #title { font-size: var(--text-title); }
+}

@@ -13,7 +13,7 @@ try {
       page.on('request', r => requests.push(r.url()));
       page.on('pageerror', e => console.error(e.message));
       page.on('console', m => { if (m.type() === 'error') console.error(m.text()); });
-      await page.goto(url, { waitUntil: 'domcontentloaded' });
+      await page.goto(url + "benchmark.html", { waitUntil: 'domcontentloaded' });
       assert.ok(!requests.some(r => /pyodide|\.whl|mathjax|three\.js/i.test(r)));
       await page.locator('#run').click();
       await page.waitForSelector('body[data-state="done"],body[data-state="error"]', { timeout: 120000 });

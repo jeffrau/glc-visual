@@ -1,0 +1,404 @@
+{
+  "algorithm": "clusters",
+  "arithmetic": "floating",
+  "backend": "high_temperature",
+  "classical": {
+    "ambient": 3,
+    "cache_bytes": 2016,
+    "cache_hits": 259,
+    "components": [
+      2
+    ],
+    "embeddings": [
+      [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0
+        ]
+      ]
+    ],
+    "evaluated_weights": 11,
+    "fields": [
+      [
+        0.0,
+        0.0
+      ]
+    ],
+    "grouping_workers": 1,
+    "ising_sites": 0,
+    "kernel": "xy_currents",
+    "links": [
+      {
+        "J": [
+          [
+            -1.0,
+            0.0
+          ],
+          [
+            0.0,
+            -1.0
+          ]
+        ],
+        "a": 0,
+        "b": 0,
+        "delta": [
+          -1,
+          0,
+          0
+        ]
+      },
+      {
+        "J": [
+          [
+            -1.0,
+            0.0
+          ],
+          [
+            0.0,
+            -1.0
+          ]
+        ],
+        "a": 0,
+        "b": 0,
+        "delta": [
+          0,
+          -1,
+          0
+        ]
+      }
+    ],
+    "max_prepared_table_rows": 13,
+    "max_worker_table_rows": 53,
+    "measure": "normalized",
+    "orbit_enumeration": false,
+    "schema": "v1",
+    "shared_bytes_estimate": 27020,
+    "stored_supports": 270,
+    "support_bytes_estimate": 187284,
+    "supports_by_size": [
+      2,
+      6,
+      22,
+      88,
+      150,
+      2
+    ],
+    "worker_bytes_estimate": 95280,
+    "worker_seconds": {
+      "contraction": 0.0038331780000000005,
+      "subtraction": 0.00023905
+    }
+  },
+  "cluster_count": 270,
+  "computed_order": 6,
+  "enumeration": {
+    "accepted_extensions": 612,
+    "candidate_extensions": 3288,
+    "deferred_onsite_sources": false,
+    "worker_threads": 1
+  },
+  "forbidden_weight_relative_residual": 0.0,
+  "input": {
+    "expansion": {
+      "kind": "high_temperature",
+      "order": 6
+    },
+    "limits": {
+      "max_local_workspace_bytes": 1073741824,
+      "max_support_workspace_bytes": 1073741824,
+      "threads": 1
+    },
+    "model": {
+      "bonds": [
+        {
+          "J": [
+            [
+              -1,
+              0,
+              0
+            ],
+            [
+              0,
+              -1,
+              0
+            ],
+            [
+              0,
+              0,
+              -1
+            ]
+          ],
+          "a": 0,
+          "b": 0,
+          "delta": [
+            -1,
+            0,
+            0
+          ]
+        },
+        {
+          "J": [
+            [
+              -1,
+              0,
+              0
+            ],
+            [
+              0,
+              -1,
+              0
+            ],
+            [
+              0,
+              0,
+              -1
+            ]
+          ],
+          "a": 0,
+          "b": 0,
+          "delta": [
+            0,
+            -1,
+            0
+          ]
+        }
+      ],
+      "classical_schema": "v1",
+      "dimension": 2,
+      "lattice": [
+        [
+          1.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "mu_b": 1,
+      "name": "Classical planar ferromagnet",
+      "sites": [
+        {
+          "ambient": 3,
+          "components": 2,
+          "kind": "classical",
+          "normal": [
+            0,
+            0,
+            1
+          ],
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ]
+    },
+    "observable": {
+      "direction": [
+        1,
+        0,
+        0
+      ],
+      "kind": "spin",
+      "name": "x"
+    },
+    "symmetry": {
+      "enabled": false
+    }
+  },
+  "model": "Classical planar ferromagnet",
+  "phase_seconds": {
+    "assembly": 0.000206981,
+    "coloring": 0.000164841,
+    "contraction_and_subtraction": 0.004080478,
+    "enumeration": 0.001782783,
+    "grouping": 0.003158226,
+    "moments": 0.000529262,
+    "projection": 0.002619695
+  },
+  "series": {
+    "energy_per_cell": {
+      "coefficients": [
+        -0.0,
+        -1.0,
+        -0.0,
+        -0.375,
+        -0.0,
+        -0.020833333333333332
+      ],
+      "known_order": 5,
+      "normalization": "per translation cell",
+      "variable": "beta"
+    },
+    "energy_per_site": {
+      "coefficients": [
+        -0.0,
+        -1.0,
+        -0.0,
+        -0.375,
+        -0.0,
+        -0.020833333333333332
+      ],
+      "known_order": 5,
+      "normalization": "per spin site, averaged over the basis",
+      "variable": "beta"
+    },
+    "entropy_over_kB_per_cell": {
+      "coefficients": [
+        0.0,
+        0.0,
+        -0.5,
+        -0.0,
+        -0.28125,
+        -0.0,
+        -0.017361111111111112
+      ],
+      "known_order": 6,
+      "normalization": "per translation cell",
+      "variable": "beta"
+    },
+    "entropy_over_kB_per_site": {
+      "coefficients": [
+        0.0,
+        0.0,
+        -0.5,
+        -0.0,
+        -0.28125,
+        -0.0,
+        -0.017361111111111112
+      ],
+      "known_order": 6,
+      "normalization": "per spin site, averaged over the basis",
+      "variable": "beta"
+    },
+    "heat_capacity_over_kB_per_cell": {
+      "coefficients": [
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        1.125,
+        0.0,
+        0.10416666666666667
+      ],
+      "known_order": 6,
+      "normalization": "per translation cell",
+      "variable": "beta"
+    },
+    "heat_capacity_over_kB_per_site": {
+      "coefficients": [
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        1.125,
+        0.0,
+        0.10416666666666667
+      ],
+      "known_order": 6,
+      "normalization": "per spin site, averaged over the basis",
+      "variable": "beta"
+    },
+    "log_partition_per_cell": {
+      "coefficients": [
+        0.0,
+        0.0,
+        0.5,
+        0.0,
+        0.09375,
+        0.0,
+        0.003472222222222222
+      ],
+      "known_order": 6,
+      "normalization": "per translation cell",
+      "variable": "beta"
+    },
+    "log_partition_per_site": {
+      "coefficients": [
+        0.0,
+        0.0,
+        0.5,
+        0.0,
+        0.09375,
+        0.0,
+        0.003472222222222222
+      ],
+      "known_order": 6,
+      "normalization": "per spin site, averaged over the basis",
+      "variable": "beta"
+    },
+    "observable_per_cell": {
+      "coefficients": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "known_order": 5,
+      "normalization": "per translation cell",
+      "variable": "beta"
+    },
+    "observable_per_site": {
+      "coefficients": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "known_order": 5,
+      "normalization": "per spin site, averaged over the basis",
+      "variable": "beta"
+    },
+    "susceptibility_per_cell": {
+      "coefficients": [
+        0.0,
+        0.5,
+        1.0,
+        1.5,
+        2.125,
+        2.75
+      ],
+      "known_order": 5,
+      "normalization": "per translation cell",
+      "variable": "beta"
+    },
+    "susceptibility_per_site": {
+      "coefficients": [
+        0.0,
+        0.5,
+        1.0,
+        1.5,
+        2.125,
+        2.75
+      ],
+      "known_order": 5,
+      "normalization": "per spin site, averaged over the basis",
+      "variable": "beta"
+    }
+  },
+  "sites_per_cell": 1,
+  "software_version": "0.31.0",
+  "source_convention": "H(t)=H-sum_i t_i Q_i",
+  "worker_threads": 1
+}

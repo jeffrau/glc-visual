@@ -1,0 +1,15 @@
+{
+  "type": "object",
+  "required": ["schema", "id", "name", "models", "runs", "results", "figures", "settings"],
+  "properties": {
+    "schema": {"const": 1}, "id": {"type": "string", "minLength": 1}, "name": {"type": "string", "minLength": 1},
+    "settings": {"type": "object"},
+    "models": {"type": "array", "items": {"$ref": "model.json"}},
+    "runs": {"type": "array", "items": {"$ref": "run.json"}},
+    "figures": {"type": "array", "items": {"$ref": "figure.json"}},
+    "results": {"type": "array", "minItems": 1, "items": {
+      "type": "object", "required": ["id", "bytes", "kind"],
+      "properties": {"id": {"type": "string", "minLength": 1}, "bytes": {"type": "integer", "minimum": 1}, "kind": {"const": "result"}}
+    }}
+  }
+}

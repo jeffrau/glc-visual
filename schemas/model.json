@@ -1,0 +1,9 @@
+{
+  "type": "object", "required": ["schema", "id", "name", "cell", "sites", "bonds"],
+  "properties": {
+    "schema": {"const": 1}, "id": {"type": "string", "minLength": 1}, "name": {"type": "string"},
+    "cell": {"type": "object", "required": ["vectors"], "properties": {"vectors": {"type": "array", "minItems": 1}}},
+    "sites": {"type": "array", "items": {"type": "object", "required": ["id", "position", "kind"]}},
+    "bonds": {"type": "array", "items": {"type": "object", "required": ["a", "b", "shift", "J"]}}
+  }
+}
