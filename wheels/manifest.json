@@ -1,0 +1,14 @@
+{
+  "glc": "0.31.0",
+  "glcCommit": "3d346172c7d8ac26f2346c3898f7ca2a0eb70c86",
+  "pyodide": "314.0.8",
+  "wheels": [
+    {
+      "file": "general_linked_cluster-0.31.0-cp314-cp314-pyemscripten_2026_0_wasm32.whl",
+      "bytes": 2372872,
+      "sha256": "e5e5018beeb70144f66136357747f7b2f167094a186df5c045d5a985549a9549",
+      "arithmetic": "quad",
+      "spglib": false
+    }
+  ]
+}

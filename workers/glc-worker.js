@@ -1,3 +1,4 @@
+import { localPackages } from '../src/packages.js';
 import { startRuntime } from './runtime.js';
 
 const root = new URL('../', import.meta.url);
@@ -9,9 +10,8 @@ async function read(path) {
 
 async function start() {
   const manifest = JSON.parse(await read('wheels/manifest.json'));
-  const local = typeof PUBLISHED === 'undefined' && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   // Local benchmarking excludes public CDN latency and also works without internet.
-  const indexURL = local ? new URL('node_modules/pyodide/', root).href
+  const indexURL = localPackages ? new URL('node_modules/pyodide/', root).href
     : `https://cdn.jsdelivr.net/pyodide/v${manifest.pyodide}/full/`;
   const { loadPyodide } = await import(indexURL + 'pyodide.mjs');
   const log = line => self.postMessage({ id: active, type: 'log', line });

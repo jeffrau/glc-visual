@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname } from 'node:path';
@@ -9,12 +10,14 @@ const types = { '.woff2': 'font/woff2', '.html': 'text/html', '.css': 'text/css'
 
 // Serve just the demo assets. In particular, never expose .git or a local environment.
 export async function serve(port = 0) {
+  const localPackages = existsSync('node_modules/pyodide/pyodide.mjs') && existsSync('node_modules/mathjax');
   const server = createServer(async (request, response) => {
     const path = request.url.split('?')[0].slice(1) || 'index.html';
     try {
-      if (!/^(index\.html|benchmark\.html|sw\.js|[\w-]+\.css|(?:src|workers|schemas|examples|py\/glcapp|wheels|node_modules\/(?:pyodide|three|katex|@fontsource\/stix-two-text|mathjax|@mathjax\/mathjax-stix2-font))\/[\w./-]+)$/.test(path)
+      if (!/^(index\.html|benchmark\.html|sw\.js|[\w-]+\.css|(?:src|workers|schemas|examples|py\/glcapp|vendor|wheels|node_modules\/(?:pyodide|mathjax|@mathjax\/mathjax-stix2-font))\/[\w./-]+)$/.test(path)
           || path.includes('..') || !types[extname(path)]) throw new Error();
-      const data = await readFile(path);
+      const data = localPackages && path === 'src/packages.js'
+        ? 'export const localPackages = true;' : await readFile(path);
       response.writeHead(200, { 'Content-Type': types[extname(path)], 'Cache-Control': 'no-store' });
       response.end(data);
     } catch {

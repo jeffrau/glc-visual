@@ -2,7 +2,15 @@
 
 **NO CI OR GITHUB ACTIONS. Run all builds and tests locally. Keep the website at the root of `main`.**
 
+[Open GLC Visual](https://jeffrau.github.io/glc-visual/)
+
 A static browser interface for [General Linked Cluster](https://github.com/jeffrau/glc). The Series workspace opens saved GLC results directly. Run and Padé use the real Python package in a Web Worker with Pyodide. No account, server-side computation or analytics are involved.
+
+## Serving the site
+
+The repository root on `main` is the website. Serve it over HTTPS or run `node tools/serve.mjs` and open [localhost](http://127.0.0.1:8000/). No package installation or build is needed to use the site. The prebuilt GLC wheel, browser modules and fonts are included. Pyodide and MathJax load from jsDelivr on demand.
+
+`index.html` works at the domain root or under a path such as `/glc-visual/`. Keep `.nojekyll` with the site so static hosts that support it preserve Python files such as `__init__.py`. GitHub Pages serves these files directly from `main` at `/(root)`. Publishing needs no custom workflow or separate branch.
 
 ## Workspaces
 
@@ -34,18 +42,21 @@ Structure-file import, symmetry reduction, parameter sweeps, NLCE and full offli
 
 ## Local development
 
-Use Linux, Python 3.14 in a virtual environment, Node.js 22 or newer, a C++20 compiler, Git, Ninja, CMake, Eigen, Boost and nlohmann/json. On Ubuntu 24.04 the header packages are `libeigen3-dev libboost-dev nlohmann-json3-dev`. The figure tests use `pdftoppm` from `poppler-utils`.
+Use Node.js 22 or newer. Run `npm ci --ignore-scripts` and `npm run dev` to use local Pyodide and MathJax packages. Edit the site directly. Ordinary changes need no build. After updating KaTeX, STIX Two Text or Three.js, run `node tools/vendor.mjs` and review the changes in `vendor/`. The optional `npm run build` creates a standalone copy in `dist/`.
+
+### Updating the solver
+
+Use Linux, Python 3.14 in a virtual environment, a C++20 compiler, Git, Ninja, CMake, Eigen, Boost and nlohmann/json. On Ubuntu 24.04 the header packages are `libeigen3-dev libboost-dev nlohmann-json3-dev`. The figure tests use `pdftoppm` from `poppler-utils`.
 
 ```sh
 python -m venv .venv
 . .venv/bin/activate
 python -m pip install -r tools/requirements.txt
-npm ci --ignore-scripts
 tools/build-wheel.sh
-npm run dev
+node tools/samples.mjs
 ```
 
-Open [localhost](http://127.0.0.1:8000/). The server uses the npm copy of Pyodide on loopback. Published builds load that same version from jsDelivr. The SDK and cross-build environment download on the first wheel build. Ordinary page edits need no rebuild. Run `node tools/samples.mjs` after updating the solver to refresh the example result files from the pinned wheel.
+The SDK and cross-build environment download on the first wheel build. Review the new wheel, its manifest and the refreshed examples together. Keep only the wheel identified by `wheels/manifest.json`.
 
 ## Checks
 
