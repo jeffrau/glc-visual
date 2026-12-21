@@ -114,10 +114,14 @@ export function createFigure(container, initial, { resolve, onChange, onMarker, 
     root.append(layer, svg('rect', { x: left, y: top, width: right-left, height: bottom-top,
       fill: 'none', stroke: '#111111', 'stroke-width': .6 }));
     if (panel.legend.show) {
-      const x = panel.legend.at[0] * (right - left) + left;
+      const rows = Math.max(1, Math.floor((bottom - top) * .83 / (font * 1.22)));
+      const columns = Math.ceil(traces.length / rows);
+      const span = (right - left) * .9 / columns;
+      const x0 = (columns > 1 ? .05 : panel.legend.at[0]) * (right - left) + left;
       const y = top + panel.legend.at[1] * (bottom - top);
       traces.forEach((trace, i) => {
-        const cy = y + font * 1.22 * i;
+        const x = x0 + span * Math.floor(i / rows);
+        const cy = y + font * 1.22 * (i % rows);
         if (trace.kind === 'points') root.append(svg('circle', { cx: x + .875 * font, cy, r: 1.35,
           stroke: trace.style.color, 'stroke-width': trace.style.width, fill: '#ffffff' }));
         else path(`M${x} ${cy}h${font * 1.75}`, trace.style.color, trace.style.width);

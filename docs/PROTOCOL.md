@@ -9,6 +9,8 @@ Each module worker owns one interpreter and processes one JSON request at a time
 | run | run | Original GLC result text, optional sitesText, solver seconds |
 | load | text, optional sitesText | Worker-local handle, backend, series names, observable names |
 | series | handle, accessor, optional args object | Coefficients, decimal strings, order, variable, normalization |
+| table | handle, name, at, degree, dlog | Full GLC Padé table, including rejection reasons and eligible range |
+| approximant | handle, name, m, n, dlog, x | GLC fit evaluated at each series argument. A null sample breaks the plot at a pole. |
 | spectrum | handle, momenta, optional at and order | GLC spectrum |
 | release | handle | null |
 

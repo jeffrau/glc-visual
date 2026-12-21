@@ -1,3 +1,5 @@
+import { seriesScript } from '../compute/scripts.js';
+import { analysis } from './analysis.js';
 import { readPoints, validPoints } from './data.js';
 import { evaluate, numeric } from './evaluate.js';
 import { createFigure } from '../figure/figure.js';
@@ -13,11 +15,12 @@ const valid = (r, v) => Array.isArray(r) && r.length === 2 && r.every(Number.isF
 const label = (value, fallback) => typeof value === 'string' ? value.slice(0, 160) : fallback;
 const $ = id => document.getElementById(id);
 
-export function preview(series, { title, result, name, store, download, notice, edit }) {
+export function preview(series, { title, result, name, record, store, download, notice, edit }) {
   const chart = document.querySelector('.chart');
   const id = 'series-' + JSON.stringify([result, name]);
   const saved = store.project.figures.find(f => f.id === id);
   const panel = saved?.panels[0];
+  const fits = analysis({record, name, saved: panel, redraw: draw, download});
   const imported = panel?.traces?.find(t => t.kind === 'points' && t.source?.kind === 'data')?.source;
   let points = validPoints(imported?.data) ? imported.data : null;
   let units = imported?.variable;
@@ -55,7 +58,7 @@ export function preview(series, { title, result, name, store, download, notice, 
   let range = valid(panel?.x?.range, variable()) ? panel.x.range : defaultRange(variable());
   let figure;
   let at = panel?.markers?.[0]?.value;
-  $('evaluate').checked = Number.isFinite(at);
+  $('evaluate').checked = Number.isFinite(at) || !$('analysis').hidden;
   function marker(value, commit) {
     at = Number.isFinite(value) && value >= range[0] && value <= range[1] ? value : range[0] + (range[1] - range[0]) / 2;
     $('point').value = at;
@@ -63,7 +66,8 @@ export function preview(series, { title, result, name, store, download, notice, 
     $('at').hidden = $('values').hidden = !on;
     figure.setMarker(on ? at : null);
     const t = variable() === 'T' ? 1 / at : at;
-    $('values').textContent = orders.filter(n => !hidden.has(n)).map(n =>
+    fits.refresh(t, !$('analysis').hidden);
+    $('values').textContent = fits.size ? (fits.size + ' selected fits · See the Padé table for values') : orders.filter(n => !hidden.has(n)).map(n =>
       'Order ' + n + ' = ' + evaluate(c,t,n).toPrecision(8)).join('   ·   ');
     if (commit) draw();
   }
@@ -91,8 +95,10 @@ export function preview(series, { title, result, name, store, download, notice, 
   });
   $('legend').replaceChildren(...buttons);
 
-  function resolve({ order, variable }, [a, b]) {
+  function resolve(source, [a, b]) {
+    const { order, variable } = source;
     const x = Array.from({ length: 401 }, (_, j) => a + (b - a) * (j / 400));
+    if (source.kind === 'approximant') return fits.curve(source, x);
     return { x, y: x.map(t => evaluate(c, variable === 'T' ? 1 / t : t, order)) };
   }
 
@@ -128,15 +134,20 @@ export function preview(series, { title, result, name, store, download, notice, 
         }))
       }]
     };
+    const primary = spec.panels[0];
+    if (fits.size) primary.traces = [];
+    fits.decorate(primary);
+    $('legend').hidden = fits.size > 0;
     $('clear-data').hidden = !points;
     $('point-summary').textContent = '';
     if (points) {
-      const visible = units === variable();
+      const visible = units === variable() && !(fits.size && primary.method === 'dlog');
       $('point-summary').textContent = points.x.length + ' points in ' + symbol(units) +
         (visible ? '' : ' · hidden on this axis');
       spec.panels[0].traces.push({ id: 'data', kind: 'points', hidden: !visible, label: 'Data',
         source: { kind: 'data', variable: units, data: points }, style: {color: '#111111', width: .75, dash: 'none'} });
     }
+    $('save-script').onclick = () => download(name + '.py', new Blob([seriesScript(name, spec)], {type: 'text/plain'}));
     buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(!hidden.has(orders[i]))));
     if (figure) {
       figure.update(spec);
@@ -162,5 +173,8 @@ export function preview(series, { title, result, name, store, download, notice, 
     };
   }
   draw();
-  return figure;
+  return {
+    showTable() { $('evaluate').checked = true; marker(at, false); },
+    destroy() { fits.destroy(); figure.destroy(); }
+  };
 }

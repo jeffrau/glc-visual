@@ -229,6 +229,28 @@ class Session:
             return None
         if op == "series":
             return series(self.results[request["handle"]], request["accessor"], request.get("args", {}))
+        if op in ("table", "approximant"):
+            s = self.results[request["handle"]].series(request["name"])
+            dlog = request.get("dlog", False)
+            if op == "table":
+                return s.pade_table(at=request["at"], max_degree=request["degree"], dlog=dlog)
+            fit = (s.dlog_pade if dlog else s.pade)(request["m"], request["n"])
+            poles = [z.real for z in fit.poles if abs(z.imag) < 1e-9 * (1 + abs(z.real))]
+            if dlog and fit.origin_power:
+                poles.append(0.)
+            values = []
+            previous = None
+            for x in request["x"]:
+                try:
+                    # Leave a break at a pole even when no grid sample lands on it.
+                    crosses = previous is not None and any(
+                        min(previous, x) < pole < max(previous, x) for pole in poles)
+                    value = None if crosses else fit.evaluate(x)
+                    values.append(value if value is not None and math.isfinite(value) else None)
+                except (RuntimeError, ValueError):
+                    values.append(None)
+                previous = x
+            return values
         if op == "spectrum":
             return self.results[request["handle"]].spectrum(
                 request["momenta"], at=request.get("at", 1), order=request.get("order"))

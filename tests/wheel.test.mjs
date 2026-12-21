@@ -1,3 +1,4 @@
+import { runScript } from '../src/compute/scripts.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { read, example, loadRuntime } from '../tools/node-runtime.mjs';
@@ -27,4 +28,14 @@ assert outcome.testsRun >= 8
 '' if outcome.wasSuccessful() else stream.getvalue()
 `);
   assert.equal(failures, '');
+  const bridge = await read('py/glcapp/bridge.py');
+  for (const name of ['square', 'planar', 'dimer']) {
+    const spec = await example(name);
+    // Only the three fixed test fixtures are executed here.
+    const script = runScript(bridge, spec, capabilities.glc);
+    py.runPython(script);
+    const output = py.FS.readFile('/app/result.json', { encoding: 'utf8' });
+    const reply = dispatch({ op: 'run', run: spec });
+    assert.deepEqual(JSON.parse(output).series, JSON.parse(reply.value.text).series);
+  }
 });

@@ -1,12 +1,18 @@
 # GLC Visual
 
-A static browser interface for [General Linked Cluster](https://github.com/jeffrau/glc). The Series workspace opens saved GLC results directly. The benchmark runs the real Python package in a Web Worker with Pyodide. No account, server-side computation or analytics are involved.
+A static browser interface for [General Linked Cluster](https://github.com/jeffrau/glc). The Series workspace opens saved GLC results directly. Run and Padé use the real Python package in a Web Worker with Pyodide. No account, server-side computation or analytics are involved.
+
+**Run an example.** Choose Run in the top bar. Pick a square Heisenberg model, classical planar model or alternating chain. Adjust the exchange, expansion order, measurements or cluster limit. Inspect Input shows GLC’s description and native request. Run opens the completed result in Series. From an existing project the new result is added to that project. Open Saved Result reuses a matching run from local history at the same solver revision. Save Python Script writes a standalone native calculation.
 
 **Explore results.** Drop a GLC result or open a saved example. Switch between site and cell normalizations, compare partial sums, inspect coefficient ratios and review diagnostics. Use Open inside a project to add another result. Grouped calculations have an optional companion named `<result>.json.sites.json`. Select it together with the result.
 
 Original files and recent projects stay in IndexedDB. Save exports a compressed `.glcproj` archive containing the project and every result. Reopening an archive creates an independent local copy. Clearing site data removes browser-local copies.
 
-**Make a figure.** Drag to zoom, Shift-drag to pan and double-click to reset. Enable Evaluate to move a marker across the curves. In the Figure tab, Compare with Data accepts numeric CSV files with columns x,y, optional Δy or both Δx and Δy. Data hide automatically when you change the horizontal variable. The Figure tab sets the page size, legend, grid and labels. Use dollar signs around math. SVG and PDF embed STIX 2 glyphs as paths. PNG and TIFF support 300 and 600 dpi. Changes are stored separately for each series in the project.
+**Compare approximants.** Open Padé to start the analysis worker. Drag the marker, or step with its arrow keys. Pick values to plot the corresponding fits. Choose Partial Sums to return. Dlog-Padé plots the logarithmic derivative. Save Table preserves the full GLC response, including rejected fits. Spread among fits is not a statistical uncertainty.
+
+**Make a figure.** Drag to zoom, Shift-drag to pan and double-click to reset. Enable Evaluate to move a marker across the curves. In the Figure tab, Compare with Data accepts numeric CSV files with columns x,y, optional Δy or both Δx and Δy. Data hide automatically when you change the horizontal variable. The Figure tab sets the page size, legend, grid and labels. Use dollar signs around math. SVG and PDF embed STIX 2 glyphs as paths. PNG and TIFF support 300 and 600 dpi. Changes are stored separately for each series in the project. Python exports a Matplotlib script for the plotted data. Pass the path of the saved result as its first argument.
+
+The current interface covers example calculations, partial sums, Padé and Dlog-Padé comparisons and single-panel figures. General model editing, structure-file import, further series methods, sweeps, NLCE and full offline operation are still under development.
 
 **Browser benchmark.** Check the square Heisenberg antiferromagnet, classical planar ferromagnet and alternating chain, exercise a solver limit, and time orders 6, 8 and 9. Downloadable results are the original files written by `glc.Result.save`. Keep the chain's site map beside its result.
 

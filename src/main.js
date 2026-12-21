@@ -1,8 +1,10 @@
+import { runWorkspace } from './compute/run.js';
 import { bottomSheet } from './ui/sheet.js';
 import { sideHandle } from './ui/panes.js';
 import { drawLattice } from './ui/lattices.js';
 import { tree, seriesName, defaultSeries, readResult } from './io/results.js';
 import { rows } from './series/evaluate.js';
+import { stopAnalysis } from './series/analysis.js';
 import { preview, symbol } from './series/plot.js';
 import { loadSchemas, validate } from './core/schema.js';
 import { createStore, makeProject, pack, unpack, resultRecord } from './core/store.js';
@@ -66,13 +68,14 @@ $('#undo').onclick = () => { store.undo(); renderSeries(selected); };
 $('#redo').onclick = () => { store.redo(); renderSeries(selected); };
 
 function selectTab(tab) {
-  if (tab === 'figure') stage(true);
+  if (tab === 'figure' || tab === 'pade') stage(true);
   for (const button of document.querySelectorAll('[role=tab]')) {
     const on = button.id === tab;
     button.classList.toggle('active', on);
     button.setAttribute('aria-selected', String(on));
     document.getElementById(button.getAttribute('aria-controls')).hidden = !on;
   }
+  if (tab === 'pade') active?.showTable();
 }
 for (const tab of document.querySelectorAll('[role=tab]')) tab.onclick = () => selectTab(tab.id);
 function stage(plot) {
@@ -139,7 +142,7 @@ function renderSeries(name) {
     ...series.tokens.map((v, i) => i + ' & $' + v + '$ \\\\'), '\\end{tabular}'].join('\n'));
   selected = name;
   active?.destroy();
-  active = preview(series, { title, name, result: record.id, store, download, notice,
+  active = preview(series, { title, name, record, result: record.id, store, download, notice,
     edit(field) {
       selectTab('figure');
       if (sheet.state === 'peek') sheet.set('half');
@@ -232,11 +235,12 @@ async function recentProjects() {
   }
 }
 
-async function addResults(entries, existing = false) {
+async function addResults(entries, existing = false, run = null) {
   await flush();
   const project = existing ? store.project : makeProject(entries[0].ref.name);
   const key = existing ? openKey : project.id;
   const updated = { ...project, results: [...project.results, ...entries.map(e => e.ref)] };
+  if (run) updated.runs = [...project.runs, { ...run, result: entries[0].ref.id }];
   await persist(key, updated, entries.map(e => e.record));
   if (existing) openKey = null;
   return seriesPath(key, entries[0].ref.id, defaultSeries(entries[0].result));
@@ -264,6 +268,7 @@ async function route() {
       document.body.classList.remove('viewing');
       document.title = 'GLC · General Linked Cluster';
       active?.destroy();
+      stopAnalysis();
       active = openKey = store = current = null;
       viewer.hidden = true;
       show('#start', true);
@@ -328,11 +333,22 @@ $('#remove').onclick = async () => {
     const key = openKey;
     const figures = store.project.figures.filter(f =>
       !f.panels.some(panel => panel.traces.some(t => t.source?.result === id)));
-    await persist(key, results.length ? { ...store.project, results, figures } : null, [], [id]);
+    const runs = store.project.runs.filter(run => run.result !== id);
+    await persist(key, results.length ? { ...store.project, results, figures, runs } : null, [], [id]);
     openKey = null;
     location.hash = results.length ? path(key, 'series', results[0].id) : '#/';
   } catch (error) { notice(error); }
 };
+runWorkspace({
+  read, download,
+  open(key, id) { location.hash = path(key, 'series', id); },
+  async save(reply, run) {
+    await schemas;
+    const entry = resultRecord(reply.text, reply.sitesText);
+    entry.ref.name += ' · Order ' + run.expansion.order;
+    return addResults([entry], !!store, run);
+  }
+});
 window.addEventListener('hashchange', route);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(notice);
 route();

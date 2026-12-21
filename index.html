@@ -18,6 +18,7 @@
       <circle cx="17" cy="8" r="3"/><circle cx="17" cy="21" r="3"/><circle cx="30" cy="21" r="3"/></g>
     </svg>GLC</a>
     <span id="project"></span>
+    <button id="new-run" class="top-button">Run</button>
     <button id="open" class="top-button">Open</button>
     <button id="save" class="top-button" hidden>Save</button>
     <a id="home" href="#/" hidden>Home</a>
@@ -26,9 +27,43 @@
     <input id="files" hidden type="file" accept=".glcproj,.json" multiple>
   </header>
   <div id="notice" role="alert" hidden><span></span><button aria-label="Dismiss">×</button></div>
+  <dialog id="run-dialog" aria-labelledby="run-title">
+    <div class="stage-head"><h2 id="run-title">Run a Calculation</h2><button id="close-run" aria-label="Close">×</button></div>
+    <form id="run-form">
+      <fieldset id="run-options">
+        <div class="model-choice">
+          <svg id="run-lattice" viewBox="0 0 100 78" aria-hidden="true"></svg>
+          <div>
+            <label>Model <select id="example">
+              <option value="square">Square Heisenberg</option>
+              <option value="planar">Classical planar</option>
+              <option value="dimer">Alternating chain</option>
+            </select></label>
+            <p id="kind"></p>
+          </div>
+        </div>
+        <div class="inputs">
+          <label><span id="exchange-name">Exchange J</span><input id="exchange" type="number" step="any" required></label>
+          <label>Expansion order <input id="order" type="number" min="1" required></label>
+          <label>Cluster limit <input id="limit" type="number" min="1" placeholder="GLC default"></label>
+        </div>
+        <label><input id="measure" type="checkbox"> <span id="measure-name"></span></label>
+        <p id="solver"></p>
+        <div class="buttons">
+          <button type="submit" id="go">Run</button>
+          <button type="button" id="inspect">Inspect Input</button>
+          <button type="button" id="script">Save Python Script</button>
+        </div>
+      </fieldset>
+    </form>
+    <div id="cached" hidden>A matching calculation is stored locally. <button id="reuse">Open Saved Result</button></div>
+    <div class="stage-head"><span id="run-status" role="status"></span><button id="stop" hidden>Cancel</button></div>
+    <details id="run-output" hidden><summary>Details</summary><pre id="log"></pre></details>
+    <details id="past" hidden><summary>Run History</summary><div id="history"></div></details>
+  </dialog>
   <main id="start">
     <h1>General Linked Cluster</h1>
-    <p class="lead">Explore the series from a GLC calculation. Open a saved result or choose an example to compare successive orders and inspect the coefficients.</p>
+    <p class="lead">Run a linked-cluster expansion in your browser, or open a saved result to compare successive orders and Padé approximants.</p>
     <button id="drop">
       <svg viewBox="0 0 32 32" width="36" height="36" aria-hidden="true">
         <path d="M16 3v17m-7-7 7 7 7-7M4 20v7h24v-7" fill="none" stroke="currentColor" stroke-width="1.6"/>
@@ -81,6 +116,7 @@
       <div class="side-tabs">
         <div class="side-pages switch" role="tablist" aria-label="Result views">
           <button role="tab" id="series" aria-controls="browse" class="active">Series</button>
+          <button role="tab" id="pade" aria-controls="analysis">Padé</button>
           <button role="tab" id="figure" aria-controls="format">Figure</button>
           <button role="tab" id="diagnostics" aria-controls="metadata">Diagnostics</button>
         </div>
@@ -102,6 +138,26 @@
           <label>Name <input type="text" id="rename" maxlength="160"></label>
           <div class="buttons"><button id="undo">Undo</button><button id="redo">Redo</button></div>
           <p id="saved" role="status"></p>
+        </details>
+      </div>
+      <div id="analysis" role="tabpanel" hidden>
+        <details class="side-section" open><summary>Padé Table</summary>
+          <div class="buttons">
+            <select id="method" aria-label="Approximant"><option value="pade">Padé</option><option value="dlog">Dlog-Padé</option></select>
+            <label>Max degree <input type="number" id="degree" min="1" max="12" value="6" required></label>
+          </div>
+          <p id="fit-status" role="status"></p>
+          <div id="fit-box"><table id="fits" aria-label="Padé table"></table></div>
+          <p id="reason"></p>
+          <div class="buttons">
+            <button id="all-fits">All Eligible</button><button id="clear-fits">Partial Sums</button>
+            <button id="fit-download">Save Table</button>
+          </div>
+          <p id="spread"></p>
+        </details>
+        <details class="side-section" open><summary>Reading the Table</summary>
+          <p>Select a value to plot its curve. Rows give the numerator degree and columns the denominator degree. Struck values are ineligible. Select a rejected entry to see GLC’s reason.</p>
+          <p>Move the marker to evaluate the fits. Values use the series variable, so temperature is converted to β. Dlog-Padé plots the logarithmic derivative.</p>
         </details>
       </div>
       <div id="format" role="tabpanel" hidden>
@@ -133,6 +189,7 @@
           <div class="buttons">
             <button id="save-SVG">SVG</button><button id="save-PDF">PDF</button>
             <button id="save-PNG">PNG</button><button id="save-TIFF">TIFF</button>
+            <button id="save-script">Python</button>
             <select id="dpi" aria-label="Raster resolution"><option value="300">300 dpi</option><option value="600">600 dpi</option></select>
           </div>
         </details>

@@ -97,3 +97,42 @@ small { font-size: var(--text-small); }
 .marker::before { content: ""; position: absolute; top: 0; bottom: 0; border-left: 1px dashed var(--ink); left: 50%; }
 .marker::after { content: ""; position: absolute; left: 4px; top: -5px; width: 10px; height: 10px; border-radius: 50%; background: var(--ink); }
 #values { text-align: center; font-size: var(--text-small); margin-top: 4px; font-variant-numeric: tabular-nums; }
+
+.side-pages { overflow-x: auto; }
+.side-pages button { padding-inline: 6px; }
+#analysis { font-size: var(--text-small); }
+#analysis p { margin: 8px 0; }
+#degree { width: 4em; }
+#fit-box { overflow: auto; }
+#fits { width: max-content; font-variant-numeric: tabular-nums; }
+#fits td, #fits th { padding: 1px; text-align: center; }
+#fits tr th:first-child { position: sticky; left: 0; background: var(--light); padding: 4px; }
+#fits button { width: 100%; padding: 4px 2px; border-color: transparent; }
+#fits button[data-status=ineligible] { color: var(--muted); text-decoration: line-through; }
+#fits button[data-status=rejected] { color: var(--muted); }
+#fits button[aria-pressed=true] { background: var(--chosen); border-color: var(--dark); }
+#reason { min-height: 2.6em; color: var(--muted); }
+
+#run-dialog { width: min(540px, 96vw); margin: auto; max-height: 94dvh; color: var(--ink); border: 1px solid var(--rule); border-radius: var(--radius-box); padding: 18px 22px; font-size: var(--text); }
+#run-dialog::backdrop { background: var(--edge); }
+#run-dialog h2 { border: none; padding: 0; }
+#run-dialog fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+#run-dialog .model-choice { display: flex; align-items: center; gap: 12px; padding: 12px 0; }
+.model-choice svg { width: 25%; max-width: 130px; background: var(--card); }
+.model-choice select, .inputs input { width: 100%; display: block; margin-top: 3px; }
+#run-dialog .inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 10px; margin-bottom: 14px; }
+#solver, #kind, #run-status { color: var(--muted); margin-block: 6px; font-size: var(--text-small); }
+#solver { margin: 12px 0 16px; }
+#run-dialog .buttons { margin-bottom: 8px; }
+#go { background: var(--ink); color: var(--paper); padding-inline: 20px; }
+#go:disabled { background: var(--muted); }
+#cached { background: var(--light); padding: 8px; font-size: var(--text-small); }
+#run-dialog details { margin: 10px 0 0; }
+#log { max-height: 240px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--text-small); }
+#history button { display: block; text-align: left; margin-top: 5px; width: 100%; font-size: var(--text-small); }
+@media(max-width: 490px) {
+  .topbar { gap: 5px; }
+  .top-button { padding-inline: 6px; }
+  .viewing #project { font-size: 0; }
+  #run-dialog { padding: 12px; }
+}

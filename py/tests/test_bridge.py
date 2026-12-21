@@ -50,6 +50,28 @@ class BridgeTests(unittest.TestCase):
             for actual, target in zip(s.coefficients, expected, strict=True):
                 self.assertTrue(math.isclose(actual, target, rel_tol=1e-12))
 
+    def test_analysis(self):
+        spec = example("square")
+        spec["expansion"]["order"] = 9
+        saved = bridge.run(spec)
+        session = bridge.Session()
+        loaded = session.dispatch(dict(op="load", text=saved["text"]))
+        name = "heat_capacity_over_kB_per_site"
+        series = bridge.load(saved["text"]).series(name)
+        params = dict(handle=loaded["handle"], name=name)
+        for dlog in (False, True):
+            for at in (0.5, 3.0):
+                t = session.dispatch(dict(op="table", at=at, degree=6, dlog=dlog, **params))
+                self.assertEqual(t, glc.pade_table(series, at=at, max_degree=6, dlog=dlog))
+                if not dlog:
+                    self.assertIn("rejected", {row["status"] for row in t["approximants"]})
+        x = [.1, .3, .5]
+        fit = series.pade(4, 4)
+        y = session.dispatch(dict(op="approximant", m=4, n=4, x=x, **params))
+        self.assertEqual(y, [fit.evaluate(t) for t in x])
+        broken = session.dispatch(dict(op="approximant", m=2, n=1, x=[1.9, 2.1], **params))
+        self.assertIsNone(broken[1])
+
     def test_planar(self):
         r = self.solve(example("planar"))
         self.assertEqual(r.susceptibility("x").coefficients[:3], (0, .5, 1))
