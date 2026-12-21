@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>GLC · Browser Benchmark</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="katex-stix.css">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="src/benchmark.js"></script>
+</head>
+<body data-state="idle">
+  <header class="topbar">
+    <a class="brand" href="./"><svg width="34" height="30" viewBox="0 0 34 30" aria-hidden="true">
+      <path d="M4 21V8H17V21H30M4 21H17" stroke="currentColor" stroke-width="1.6" fill="none"/>
+      <g fill="currentColor"><circle cx="4" cy="21" r="3"/><circle cx="4" cy="8" r="3"/>
+      <circle cx="17" cy="8" r="3"/><circle cx="17" cy="21" r="3"/><circle cx="30" cy="21" r="3"/></g>
+    </svg>GLC</a>
+    <a href="https://github.com/jeffrau/glc-visual">Source</a>
+    <a href="https://github.com/jeffrau/glc/tree/main/docs/python">Python Guide</a>
+  </header>
+  <main>
+    <h1>Browser Benchmark</h1>
+    <p class="lead">Check three linked-cluster expansions against known results, then time the square-lattice Heisenberg model on this device. Each calculation runs on one core in a Web Worker.</p>
+    <div class="actions">
+      <button id="run">Run Benchmark</button><button id="cancel" hidden>Cancel</button>
+      <span id="status" role="status">Python loads when you start.</span>
+    </div>
+    <div class="columns">
+      <section>
+        <h2>Reference Calculations</h2>
+        <article id="square">
+          <svg viewBox="0 0 100 78" aria-hidden="true"></svg>
+          <div><h3>Square Heisenberg Antiferromagnet</h3>
+            <p><i>S</i> = ½ &nbsp;·&nbsp; <i>J</i> = 1 &nbsp;·&nbsp; Order 4</p>
+            <p>Heat capacity and susceptibility</p><div class="files"></div></div>
+          <span class="outcome">Pending</span>
+        </article>
+        <article id="planar">
+          <svg viewBox="0 0 100 78" aria-hidden="true"></svg>
+          <div><h3>Classical Planar Ferromagnet</h3>
+            <p>Unit spins &nbsp;·&nbsp; <i>J</i> = −1 &nbsp;·&nbsp; Order 6</p>
+            <p>In-plane susceptibility</p><div class="files"></div></div>
+          <span class="outcome">Pending</span>
+        </article>
+        <article id="dimer">
+          <svg viewBox="0 0 100 78" aria-hidden="true"></svg>
+          <div><h3>Alternating Heisenberg Chain</h3>
+            <p><i>J</i><sub>1</sub> = 1 &nbsp;·&nbsp; <i>J</i><sub>2</sub> = 0.3 &nbsp;·&nbsp; Order 4</p>
+            <p>Dimer energy and zone-boundary modes</p><div class="files"></div></div>
+          <span class="outcome">Pending</span>
+        </article>
+        <p id="recovery">A deliberate cluster limit tests whether Python can catch a solver error and run the next calculation.</p>
+      </section>
+      <section>
+        <h2>Square-Lattice Timings</h2>
+        <table><thead><tr><th>Order</th><th>Median Time</th><th>Result</th></tr></thead>
+          <tbody id="timings"></tbody>
+        </table>
+        <p class="note">Median of three runs per order, including the uniform spin susceptibility. Times exclude startup and saving.</p>
+        <h2>Runtime</h2>
+        <dl>
+          <dt>GLC</dt><dd id="version">—</dd>
+          <dt>Pyodide</dt><dd id="pyodide">—</dd>
+          <dt>Startup</dt><dd id="cold">—</dd>
+          <dt>Idle Wasm Memory</dt><dd id="memory">—</dd>
+          <dt>Wheel Size</dt><dd id="size">—</dd>
+        </dl>
+      </section>
+    </div>
+    <details id="details" hidden><summary>Benchmark Report</summary><pre id="report"></pre></details>
+    <footer>GLC uses software binary128 for its main arithmetic in this build. The standard Python interface saves floating coefficients at double precision. Automatic symmetry reduction is off.</footer>
+  </main>
+</body>
+</html>

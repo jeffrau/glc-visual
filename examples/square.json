@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "id": "square-4",
+  "model": "square",
+  "modelSnapshot": {
+    "schema": 1,
+    "id": "square",
+    "name": "Square Heisenberg antiferromagnet",
+    "cell": {"vectors": [[1, 0], [0, 1]], "dimension": 2},
+    "sites": [{"id": "a", "position": [0, 0], "kind": "spin", "spin": "1/2"}],
+    "parameters": [{"name": "J", "value": 1}],
+    "bonds": [
+      {"id": "x", "a": "a", "b": "a", "shift": [-1, 0],
+       "J": {"terms": [{"parameter": "J", "matrix": [[1,0,0], [0,1,0], [0,0,1]]}]}},
+      {"id": "y", "a": "a", "b": "a", "shift": [0, -1],
+       "J": {"terms": [{"parameter": "J", "matrix": [[1,0,0], [0,1,0], [0,0,1]]}]}}
+    ]
+  },
+  "expansion": {"kind": "high_temperature", "order": 4, "symmetry": false},
+  "measurements": [
+    {"kind": "observable", "name": "mz", "operator": {"kind": "spin", "direction": [0, 0, 1]}}
+  ]
+}

@@ -1,0 +1,70 @@
+name: Build and test
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libeigen3-dev libboost-dev nlohmann-json3-dev
+          python -m pip install -r tools/requirements.txt
+          npm ci --ignore-scripts
+          npx playwright install --with-deps chromium firefox webkit
+      - name: Check out the solver
+        run: |
+          export GLC_REPO="$RUNNER_TEMP/glc"
+          echo "GLC_REPO=$GLC_REPO" >> "$GITHUB_ENV"
+          git init "$GLC_REPO"
+          git -C "$GLC_REPO" fetch --depth=1 https://github.com/jeffrau/glc.git "$(cat tools/glc-revision)"
+          git -C "$GLC_REPO" checkout --detach FETCH_HEAD
+      - name: Native reference
+        run: |
+          CMAKE_ARGS="-DGLC_WITH_SPGLIB=OFF -DCMAKE_DISABLE_FIND_PACKAGE_OpenMP=TRUE" \
+            python -m pip install --no-build-isolation "$GLC_REPO"
+          PYTHONPATH=py python -m pytest -q py/tests
+          PYTHONPATH=py python tools/native-benchmark.py
+      - name: WebAssembly and browser checks
+        run: |
+          tools/build-wheel.sh
+          npm test
+          node tools/upstream.mjs
+          npm run benchmark
+          npm run test:browsers
+          npm run build
+      - uses: actions/upload-pages-artifact@v5
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: dist
+
+  publish:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.PUBLISH_PAGES == 'true')
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v5

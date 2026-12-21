@@ -1,0 +1,15 @@
+# Worker messages
+
+Each module worker owns one interpreter and processes one JSON request at a time. The client sends an integer `id`, an `op` and the fields below. Each response echoes the id. No operation accepts Python source. The browser uses a fixed Python module and a fixed result accessor table.
+
+| Operation | Fields | Response value |
+| --- | --- | --- |
+| init, capabilities | None | Versions, solver revision, arithmetic, feature flags, wheel size and idle Wasm bytes |
+| check | run | Description and JSON-ready native request |
+| run | run | Original GLC result text, optional sitesText, solver seconds |
+| load | text, optional sitesText | Worker-local handle, backend, series names, observable names |
+| series | handle, accessor, optional args object | Coefficients, decimal strings, order, variable, normalization |
+| spectrum | handle, momenta, optional at and order | GLC spectrum |
+| release | handle | null |
+
+The run format is illustrated by the three JSON files in `examples/`. Only the capabilities of this first build are accepted. `init` returns `type: "ready"`. Other successes return `type: "done"` and a `value`. Exceptions return `type: "error"` and an `error` object containing type, message and traceback. Intermediate events are `progress` with size, count and elapsed seconds, or `log` with a line. Terminating the worker cancels the active request and invalidates all handles.

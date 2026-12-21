@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "id": "planar-6",
+  "model": "planar",
+  "modelSnapshot": {
+    "schema": 1,
+    "id": "planar",
+    "name": "Classical planar ferromagnet",
+    "cell": {"vectors": [[1, 0], [0, 1]], "dimension": 2},
+    "sites": [{"id": "a", "position": [0, 0], "kind": "classical_planar"}],
+    "bonds": [
+      {"id": "x", "a": "a", "b": "a", "shift": [-1, 0], "J": -1},
+      {"id": "y", "a": "a", "b": "a", "shift": [0, -1], "J": -1}
+    ]
+  },
+  "expansion": {"kind": "high_temperature", "order": 6},
+  "measurements": [
+    {"kind": "observable", "name": "x", "operator": {"kind": "spin", "direction": [1, 0, 0]}}
+  ]
+}

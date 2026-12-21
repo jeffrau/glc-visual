@@ -1,0 +1,128 @@
+"""Shared by native pytest and the Node-hosted Pyodide interpreter."""
+from copy import deepcopy
+from pathlib import Path
+import json
+import math
+import unittest
+
+import glc
+from glcapp import bridge
+
+
+def example(name):
+    return json.loads(Path(f"examples/{name}.json").read_text())
+
+
+class BridgeTests(unittest.TestCase):
+    def solve(self, spec):
+        saved = bridge.run(spec)
+        self.assertTrue(saved["text"].endswith("\n"))
+        result = bridge.load(saved["text"], saved["sitesText"])
+        self.assertEqual(result.to_dict(), json.loads(saved["text"]))
+        return result
+
+    def test_square(self):
+        spec = example("square")
+        original = deepcopy(spec)
+        cell = glc.unit_cell([1, 0], [0, 1])
+        cell.add_site([0, 0])
+        m = glc.model(cell, spin=0.5, name=spec["modelSnapshot"]["name"])
+        m.add_exchange(glc.neighbours(cell), 1)
+        calc = glc.high_temperature(m, order=4, symmetry=False, limits=dict(
+            max_local_workspace_bytes=2**30, max_support_workspace_bytes=2**30))
+        calc.add_observable("mz", glc.spin([0, 0, 1]))
+        self.assertEqual(bridge.calculation(spec).request(), calc.request())
+        result = self.solve(spec)
+        self.assertEqual(result.heat_capacity().coefficients, (0, 0, .375, .1875, -.1640625))
+        self.assertEqual(result.susceptibility("mz").coefficients, (0, .25, -.25, .125))
+        self.assertEqual(spec, original)
+
+    def test_order_nine(self):
+        spec = example("square")
+        spec["expansion"]["order"] = 9
+        r = self.solve(spec)
+        # Independent native reference for the highest measured order.
+        cv = [0, 0, .375, .1875, -.1640625, -.1953125, .03173828125,
+              .126806640625, .019517008463541662, -.06530006045386905]
+        chi = [0, .25, -.25, .125, -1/24, .016927083333333332,
+               -.009244791666666667, .0019911024305555554, .0006285652281746032]
+        for s, expected in [(r.heat_capacity(), cv), (r.susceptibility("mz"), chi)]:
+            for actual, target in zip(s.coefficients, expected, strict=True):
+                self.assertTrue(math.isclose(actual, target, rel_tol=1e-12))
+
+    def test_planar(self):
+        r = self.solve(example("planar"))
+        self.assertEqual(r.susceptibility("x").coefficients[:3], (0, .5, 1))
+
+    def test_grouped(self):
+        saved = bridge.run(example("dimer"))
+        r = bridge.load(saved["text"], saved["sitesText"])
+        self.assertEqual(len(r.site_map()["sites"]), 2)
+        self.assertEqual(r.energy.coefficients[0], -3/8)
+        energies = r.spectrum([[.5]], at=1)[0]["energies"]
+        self.assertEqual(len(energies), 3)
+        for value in energies:
+            self.assertAlmostEqual(value, 1.161165625, places=12)
+        other = bridge.run(example("square"))
+        self.assertIsNone(other["sitesText"])
+        with self.assertRaisesRegex(ValueError, "site map"):
+            bridge.load(other["text"], saved["sitesText"])
+
+    def test_limit_and_recovery(self):
+        spec = example("square")
+        spec["expansion"]["limits"] = {"max_clusters": 1}
+        session = bridge.Session()
+        reply = json.loads(session.message(json.dumps({"op": "run", "run": spec}), None))
+        self.assertEqual(reply["type"], "error")
+        self.assertIn("max_clusters", reply["error"]["message"])
+        self.assertIn("RuntimeError", reply["error"]["traceback"])
+        updates = []
+        result = session.dispatch({"op": "run", "run": example("square")},
+                                  lambda size, count: updates.append((size, count)))
+        self.assertTrue(updates)
+        self.assertEqual(json.loads(result["text"])["computed_order"], 4)
+
+    def test_result_access(self):
+        session = bridge.Session()
+        saved = bridge.run(example("square"))
+        summary = session.dispatch(dict(op="load", **saved))
+        handle = summary["handle"]
+        self.assertEqual(summary["observables"], ("mz",))
+        query = dict(op="series", handle=handle, accessor="susceptibility", args={"first": "mz"})
+        s = session.dispatch(query)
+        self.assertEqual(s["order"], 3)
+        self.assertEqual(s["variable"], "beta")
+        self.assertEqual(tuple(map(float, s["decimals"])), s["coefficients"])
+        for name in ("save", "__class__", "__dict__"):
+            with self.assertRaisesRegex(ValueError, "accessor"):
+                session.dispatch(dict(query, accessor=name))
+        session.dispatch(dict(op="release", handle=handle))
+        with self.assertRaises(KeyError):
+            session.dispatch(query)
+
+    def test_unknown_input(self):
+        with self.assertRaises(ValueError):
+            bridge.Session().dispatch(dict(op="eval"))
+        with self.assertRaises(ValueError):
+            bridge.load('{"schema_version": 88, "series": {}}')
+        spec = example("square")
+        spec["overrides"] = {"bad": 1}
+        with self.assertRaisesRegex(ValueError, "override"):
+            bridge.calculation(spec)
+        spec["overrides"] = {"J": -1}
+        self.assertEqual(self.solve(spec).susceptibility("mz").coefficients[2], .25)
+        spec["expansion"]["limits"] = {"max_local_workspace_bytes": 2**34}
+        with self.assertRaisesRegex(ValueError, "max_local"):
+            bridge.calculation(spec)
+
+    def test_measurement_checks(self):
+        spec = example("square")
+        measurement = spec["measurements"][0]
+        measurement["kind"] = "expectation"
+        measurement["operator"]["weights"] = {"a": 1}
+        spec["measurements"].append({"kind": "susceptibility", "first": "mz"})
+        result = self.solve(spec)
+        self.assertEqual(result.susceptibility("mz").coefficients, (0, .25, -.25, .125))
+        spec["modelSnapshot"]["bonds"].append(spec["modelSnapshot"]["bonds"][0])
+        with self.assertRaises(ValueError):
+            bridge.calculation(spec)

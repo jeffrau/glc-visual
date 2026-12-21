@@ -1,0 +1,144 @@
+/* From vista@03b1f18 style.css; changes: retained tokens, base and bar, added benchmark layout. */
+/* The tokens (the visual audit, VISUAL-AUDIT-PLAN.md): one value for each role, each named for it; tests/style.test.js
+   holds the rest of the file to them. */
+:root {
+  /* Greys. */
+  --ink: #111111;          /* text; a chosen thing's edge; the bar */
+  --dark: #2b2b2b;         /* a control's text; the sliders */
+  --muted: #6b6b6b;        /* secondary text: labels, headers, a switch's unchosen options */
+  --mid: #9e9e9e;          /* drawn greys (the zone's corners, rings, a key turned off); a checkbox's edge */
+  --rule: #b5b5b5;         /* a control's edge; a group's box; a floating card's edge */
+  --hairline: #e2e2e2;     /* a separator; a card's edge */
+  --chosen: #d9d9d9;       /* what is chosen: a switch's option, an operation, a part, a row; a slider's track */
+  --hover: #f2f2f2;        /* under the pointer, on white */
+  --hover-panel: #e4e4e4;  /* under the pointer, on a panel */
+  --light: #f2f2f2;        /* a panel's fill */
+  --card: #fafafa;         /* a card's fill, and a hover card's */
+  --page: #f7f7f7;
+  --paper: #ffffff;
+  --bar-rule: #5a5a5a;     /* a button's edge on the bar */
+  /* The brand's (brand/vista-octahedron-111.svg): its ligands' red. */
+  --brand-ligand: #e34d49;
+  --veil: rgba(255, 255, 255, 0.9);  /* white over the view */
+  --strip: rgba(255, 255, 255, 0.85);  /* a start card's facts over its thumbnail */
+  /* The animation's red and blue (an error in the red), and their tints behind the part being played. */
+  --red: #c62828;
+  --blue: #1f62c9;
+  --red-tint: #f7dddd;
+  --blue-tint: #dbe5f6;
+  /* Shadows: whatever floats (menus, hover cards, the save card, the player); text over the view, its halo. */
+  --shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  --halo: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff, 0 0 4px #fff;
+  --halo-large: 0 0 3px #fff, 0 0 6px #fff;  /* (the corner's symbol, many times as large) */
+  --shadow-sheet: 0 -2px 14px rgba(0, 0, 0, 0.14);  /* (a phone's sheet, over the view) */
+  --shadow-raised: inset 0 0 0 1px var(--rule), 0 1px 2px rgba(0, 0, 0, 0.14);  /* (the tab shown, raised on its track, ringed) */
+  --edge: rgba(0, 0, 0, 0.3);  /* a swatch's edge, whatever its colour */
+  /* The group tables' pinned edges, one line each: a label's rule at its right (a hairline under it, as the cells
+     have), a head's rule under it, the corner's both. */
+  --shadow-label: inset -1px 0 0 var(--rule), inset 0 -1px 0 var(--hairline);
+  --shadow-head: inset 0 -1px 0 var(--rule);
+  --shadow-corner: inset -1px 0 0 var(--rule), inset 0 -1px 0 var(--rule);
+  /* Type: the page's; the sidebar's, every control's and card's (and the legend's, the bar's buttons', a menu's); small,
+     find-gamma's (switches, tabs, chips, tables' headers, hover cards, notes, the key); titles. Labels drawn over the view: names (atoms, the zone's
+     points and axes, a bond's ends) and measurements (distances, angles). */
+  --text-page: 17px;
+  --text: 15.3px;
+  --text-small: 13.5px;
+  --text-tiny: 10px;       /* (the key over the view, on a phone) */
+  --text-title: 19.55px;   /* the drop card's title */
+  --text-heading: 22.1px;  /* the start page's headings; the brand on a phone */
+  --text-hero: 34px;       /* the start page's title (Find Γ's, a page's h1) */
+  --text-brand: 25.5px;
+  --label: 14px;
+  --label-measure: 12.5px;
+  /* Controls, one height (the user's): a switch (a group of options: the view's tools, the tabs, Global | Local, the
+     player), a menu, a button (Show Orbit, + Add Bonds, More, Go), a box to type in and a chip (in a flowing list of
+     them: shells, directions); each label centred on its capitals. */
+  --switch: 22px;
+  /* The sidebar (src/ui/panes.js): its width, and the selection's share of a page's height; each a handle's to move. */
+  --side-width: 336px;
+  /* The page's white column (main), at its widest; the bar's ends over its edges. */
+  --column: 1040px;
+  --selection-share: 0.4;
+  /* Corners: a control's (and a highlight's), a box's (a card, a group, a panel, a menu's list, a hover card), a small
+     mark's (a checkbox, a swatch, a track). */
+  --radius: 3px;
+  --radius-box: 4px;
+  --radius-mark: 2px;
+  --radius-round: 999px;  /* a pill's ends */
+  color: var(--ink);
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--page); font-size: var(--text-page); line-height: 1.45;
+  font-family: "KaTeX_Main", "STIX Two Text", "Times New Roman", Times, serif;
+  display: flex; flex-direction: column;
+}
+code { font-family: "KaTeX_Typewriter", ui-monospace, Menlo, Consolas, monospace; font-size: 0.92em; }
+a { color: inherit; }
+a:hover { color: var(--ink); }
+.muted { color: var(--muted); }
+.katex { font-size: 1em; white-space: nowrap; }  /* KaTeX's 21% enlargement suits other fonts, not STIX */
+sub, sup { line-height: 0; }
+
+.topbar { background: var(--ink); color: var(--paper); padding: 10px 20px; display: flex; flex-wrap: nowrap; align-items: baseline; gap: 0.8em; }
+/* On a screen wide enough, the bar's ends where the page's white column (main, at most 1040 px) begins and ends: the
+   brand over its left edge (the user's, 29 October); narrower, and with a structure open (the column the whole width),
+   the bar's own 20 px. (Padding's percentage is of the page's width without its scrollbar, as main's centring is.) */
+@media screen and (min-width: 761px) {
+  body:not(.viewing, .opening) .topbar { padding-inline: max(20px, calc((100% - var(--column)) / 2)); }
+}
+/* (the space after the brand, or after a structure's name, which takes it when shown: what follows kept at the right) */
+.brand { flex: none; margin-right: auto; color: var(--paper); font-size: var(--text-brand); font-weight: bold; text-decoration: none; white-space: nowrap; }
+
+.topbar { align-items: center; font-size: var(--text); gap: 20px; }
+.topbar a:hover { color: var(--paper); }
+.brand { display: flex; gap: 8px; align-items: center; }
+main { width: min(100%, var(--column)); margin-inline: auto; padding: 30px 34px; flex: 1; background: var(--paper); }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: var(--text-hero); line-height: 1.25; }
+.lead { max-width: 78ch; margin-top: 6px; }
+.actions { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin: 22px 0 28px; }
+button { font: inherit; font-weight: bold; color: var(--ink); background: var(--paper); cursor: pointer; padding: 6px 14px; border: 1px solid var(--ink); border-radius: var(--radius); }
+#run { background: var(--ink); color: var(--paper); }
+#run:hover { background: var(--dark); }
+#run:disabled { cursor: wait; opacity: .6; }
+#status, #recovery, .note, footer { font-size: var(--text); color: var(--muted); }
+[data-state=error] #status { color: var(--red); }
+.columns { display: grid; grid-template-columns: 1.6fr 1fr; gap: 38px; }
+section { min-width: 0; }
+h2 { font-size: var(--text-heading); border-bottom: 1px solid var(--ink); padding-bottom: 5px; }
+article { display: grid; grid-template-columns: 100px 1fr auto; align-items: center; gap: 12px; padding: 17px 0; border-bottom: 1px solid var(--hairline); }
+article svg { width: 100%; }
+h3 { font-size: var(--text-page); }
+article p, td, dt, dd, summary { font-size: var(--text); }
+article p { color: var(--dark); }
+.outcome { font-size: var(--text-small); }
+.files { display: flex; gap: 14px; font-size: var(--text-small); }
+.files:not(:empty) { margin-top: 3px; }
+table { width: 100%; border-collapse: collapse; line-height: 1.25; }
+th, td { padding: 8px 0; text-align: right; border-bottom: 1px solid var(--hairline); }
+th { color: var(--muted); font-size: var(--text-small); font-weight: normal; }
+th:first-child, td:first-child { text-align: left; }
+#recovery, .note { margin-top: 12px; }
+.note + h2 { margin-top: 22px; }
+dl { display: grid; grid-template-columns: 1fr auto; margin: 9px 0; gap: 4px; }
+dt { color: var(--muted); }
+dd { margin: 0; text-align: right; }
+details { margin-top: 24px; }
+summary { cursor: pointer; }
+pre { background: var(--card); padding: 12px; overflow: auto; font-size: var(--text-small); }
+footer { margin-top: 24px; border-top: 1px solid var(--rule); padding-top: 14px; }
+@media (max-width: 850px) {
+  .columns { grid-template-columns: 1fr; gap: 22px; }
+  main { padding: 22px 16px; }
+  .topbar { padding-inline: 16px; gap: 12px; }
+}
+@media (max-width: 540px) {
+  article { grid-template-columns: 68px 1fr; gap: 6px; }
+  .outcome { grid-column: 2; }
+  h1 { font-size: var(--text-brand); }
+  .actions { margin-block: 18px; }
+}

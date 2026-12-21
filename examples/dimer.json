@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "id": "dimer-4",
+  "model": "dimer",
+  "modelSnapshot": {
+    "schema": 1,
+    "id": "dimer",
+    "name": "Alternating Heisenberg chain",
+    "cell": {"vectors": [[1]], "dimension": 1},
+    "sites": [
+      {"id": "a", "position": [0], "kind": "spin", "spin": "1/2"},
+      {"id": "b", "position": [0.5], "kind": "spin", "spin": "1/2"}
+    ],
+    "bonds": [
+      {"id": "strong", "a": "a", "b": "b", "shift": [0], "J": 1},
+      {"id": "weak", "a": "b", "b": "a", "shift": [1], "J": 0.3}
+    ],
+    "blocks": [{"id": "k0", "members": [{"site": "a", "shift": [0]}, {"site": "b", "shift": [0]}]}]
+  },
+  "expansion": {"kind": "local_product", "order": 4},
+  "measurements": [
+    {"kind": "excitations", "levels": "lowest_multiplet"},
+    {"kind": "dynamical_structure_factor", "probes": {"sz": {"kind": "spin", "direction": [0, 0, 1]}}}
+  ]
+}
