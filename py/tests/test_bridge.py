@@ -37,6 +37,20 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(result.susceptibility("mz").coefficients, (0, .25, -.25, .125))
         self.assertEqual(spec, original)
 
+    def test_ground_state_expansions(self):
+        for kind, options in [
+            ("high_field", {"reference_fields": [[0, 0, 2]]}),
+            ("ising", {"axes": [[0, 0, 1]]}),
+        ]:
+            with self.subTest(kind=kind):
+                spec = example("square")
+                spec["measurements"] = []
+                spec["expansion"] = dict(kind=kind, order=3, **options)
+                result = self.solve(spec).to_dict()
+                self.assertEqual(result["backend"], kind)
+                self.assertEqual(result["computed_order"], 3)
+                self.assertIn("energy_per_site", result["series"])
+
     def test_order_nine(self):
         spec = example("square")
         spec["expansion"]["order"] = 9

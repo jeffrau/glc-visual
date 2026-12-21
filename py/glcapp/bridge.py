@@ -96,6 +96,10 @@ def build_calculation(model, handles, run_spec):
     options = dict(order=exp["order"], symmetry=False, limits=limits, algorithm=exp.get("algorithm"))
     if exp["kind"] == "high_temperature":
         calc = glc.high_temperature(model, field_order=exp.get("field_order", 2), **options)
+    elif exp["kind"] == "ising":
+        calc = glc.ising(model, axes=exp["axes"], auxiliary_field=exp.get("auxiliary_field"), **options)
+    elif exp["kind"] == "high_field":
+        calc = glc.high_field(model, reference_fields=exp.get("reference_fields"), **options)
     elif exp["kind"] == "local_product":
         def member(item):
             site = handles[item["site"]]

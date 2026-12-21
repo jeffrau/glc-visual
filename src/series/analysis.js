@@ -2,7 +2,7 @@ import { createClient } from '../compute/client.js';
 
 const $ = id => document.getElementById(id);
 const key = row => row.m + '/' + row.n;
-const colors = ['#1f62c9', '#c62828', '#009e73', '#9245ab', '#b55a00', '#447788'];
+import {tex,decimal} from '../ui/math.js';
 const diagnostic = row => row.reason || [
   row.pole_between_origin_and_evaluation && 'Intervening real pole',
   row.near_pole_zero_cancellations && 'Near pole-zero cancellation',
@@ -51,18 +51,19 @@ export function analysis({ record, name, saved, redraw, download }) {
     const grid = $('fits');
     const heading = document.createElement('tr');
     const th = value => Object.assign(document.createElement('th'), { textContent: value });
-    heading.append(th('m/n'));
-    for (let n = 1; n <= Math.max(0, ...rows.map(r => r.n)); n++) heading.append(th(n));
+    heading.append(tex('m/n', th('')));
+    for (let n = 1; n <= Math.max(0, ...rows.map(r => r.n)); n++) heading.append(tex(String(n),th('')));
     grid.replaceChildren(heading);
     for (let m = 0; m <= Math.max(-1, ...rows.map(r => r.m)); m++) {
       const tr = grid.insertRow();
-      tr.append(th(m));
+      tr.append(tex(String(m),th('')));
       for (let n = 1; n < heading.childElementCount; n++) {
         const cell = tr.insertCell();
         const row = rows.find(r => r.m === m && r.n === n);
         if (!row) continue;
         const button = document.createElement('button');
-        button.textContent = row.status === 'rejected' ? 'Rejected' : row.value.toPrecision(5);
+        if (row.status==='rejected') button.textContent='Rejected';
+        else tex(decimal(+row.value.toPrecision(5)),button);
         button.dataset.fit = key(row);
         button.dataset.status = row.eligible ? 'eligible' : row.status === 'fit' ? 'ineligible' : 'rejected';
         button.title = '[' + key(row) + '] ' + diagnostic(row) + (row.value == null ? '' : ' · ' + row.value);
@@ -131,7 +132,7 @@ export function analysis({ record, name, saved, redraw, download }) {
         return { id: 'fit-' + pair, kind: 'line', label: '$[' + pair + ']$',
           source: { kind: 'approximant', method: panel.method, m, n, series: name, result: record.id,
             variable: panel.x.variable },
-          style: { color: colors[i % colors.length], width: .9, dash: ['none','4 2','1 1.8'][Math.floor(i / colors.length) % 3] }
+          style: { width: .9, dash: ['none','4 2','1 1.8'][Math.floor(i / 6) % 3] }
         };
       }));
     },

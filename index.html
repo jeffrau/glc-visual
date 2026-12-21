@@ -5,103 +5,207 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>GLC · General Linked Cluster</title>
   <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="node_modules/katex/dist/katex.min.css">
+  <link rel="preload" href="node_modules/@fontsource/stix-two-text/files/stix-two-text-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="katex-stix.css">
+  <script type="importmap">
+    {"imports":{"katex":"./node_modules/katex/dist/katex.mjs","three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}
+  </script>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="series.css">
   <script type="module" src="src/main.js"></script>
 </head>
-<body>
+<body class="viewing">
   <header class="topbar">
-    <a class="brand" href="#/" aria-label="GLC home"><svg width="34" height="30" viewBox="0 0 34 30" aria-hidden="true">
+    <a class="brand" href="#/model" aria-label="GLC home"><svg width="34" height="30" viewBox="0 0 34 30" aria-hidden="true">
       <path d="M4 21V8H17V21H30M4 21H17" stroke="currentColor" stroke-width="1.6" fill="none"/>
       <g fill="currentColor"><circle cx="4" cy="21" r="3"/><circle cx="4" cy="8" r="3"/>
       <circle cx="17" cy="8" r="3"/><circle cx="17" cy="21" r="3"/><circle cx="30" cy="21" r="3"/></g>
     </svg>GLC</a>
+    <nav id="spaces" aria-label="Workspaces">
+      <a href="#/model" id="build-model">Model</a><a href="#/run" id="new-run">Run</a>
+      <a href="#/series" id="series-nav">Series</a><a href="#/files" id="home">Projects</a>
+    </nav>
     <span id="project"></span>
-    <button id="build-model" class="top-button">Model</button>
-    <button id="new-run" class="top-button">Run</button>
     <button id="open" class="top-button">Open</button>
-    <button id="save" class="top-button" hidden>Save</button>
-    <a id="home" href="#/" hidden>Home</a>
-    <a class="start-link" href="benchmark.html">Benchmark</a>
-    <a class="start-link source" href="https://github.com/jeffrau/glc-visual">Source</a>
+    <button id="save" class="top-button">Save</button>
     <input id="files" hidden type="file" accept=".glcproj,.json" multiple>
   </header>
   <div id="notice" role="alert" hidden><span></span><button aria-label="Dismiss">×</button></div>
-  <dialog id="run-dialog" aria-labelledby="run-title">
-    <div class="stage-head"><h2 id="run-title">Run a Calculation</h2><button id="close-run" aria-label="Close">×</button></div>
-    <form id="run-form">
-      <fieldset id="run-options">
-        <div class="model-choice">
-          <svg id="run-lattice" viewBox="0 0 100 78" aria-hidden="true"></svg>
-          <div>
-            <label>Model <select id="example">
-              <option value="square">Square Heisenberg</option>
-              <option value="planar">Classical planar</option>
-              <option value="dimer">Alternating chain</option>
-              <option value="custom">Build from lattice…</option>
-            </select></label>
-            <p id="kind"></p>
-          </div>
-        </div>
-        <div id="model-editor" hidden>
-          <div class="projection">
-            <svg id="structure" viewBox="0 0 380 300" aria-label="Lattice projection"></svg>
-            <label>Rotate <input id="azimuth" type="range" min="-180" max="180" value="0"></label>
-            <p id="link-info"></p>
-          </div>
-          <div>
-            <div class="buttons">
-              <label>Lattice <select id="lattice"></select></label>
-              <label>Spin <select id="spin"><option>1/2</option><option>1</option><option>3/2</option><option>2</option><option>5/2</option></select></label>
-            </div>
-            <h3>Neighbour Shells</h3>
-            <div id="shells"></div>
-            <p>Changing a shell sets all its bonds to the same isotropic exchange.</p>
-            <details id="manual">
-              <summary>Add a Bond</summary>
-              <div class="buttons">
-                <label>From <select id="bond-a"></select></label>
-                <label>To <select id="bond-b"></select></label>
-              </div>
-              <div id="shift"></div>
-              <button type="button" id="add-bond">Add Bond</button>
-              <span id="bond-message" role="status"></span>
-            </details>
-            <div id="matrix-editor" hidden>
-              <h3>Individual Bond</h3>
-              <label>Sites and shift <select id="link"></select></label>
-              <p>Choose a bond here or in the view. Edit its 3 × 3 exchange matrix in Cartesian coordinates.</p>
-              <div id="tensor"></div>
-              <div class="buttons">
-                <button type="button" id="isotropic">Set J to Jxx</button>
-                <button type="button" id="omit">Remove Bond</button>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="inputs">
-          <label><span id="exchange-name">Exchange J</span><input id="exchange" type="number" step="any" required></label>
-          <label>Expansion order <input id="order" type="number" min="1" required></label>
-          <label>Cluster limit <input id="limit" type="number" min="1" placeholder="GLC default"></label>
-        </div>
-        <label><input id="measure" type="checkbox"> <span id="measure-name"></span></label>
-        <p id="solver"></p>
+<section id="studio" class="viewer" hidden>
+    <section class="viewer-stage">
+      <div class="stage-head">
+        <h1 id="model-title">Model</h1>
         <div class="buttons">
-          <button type="submit" id="go">Run</button>
-          <button type="button" id="inspect">Inspect Input</button>
-          <button type="button" id="script">Save Python Script</button>
+          <span id="spatial" hidden>
+            <label><input type="checkbox" id="perspective"> Perspective</label>
+            <span class="muted">View along</span>
+            <button data-along="1" data-tex="\mathbf a"></button><button data-along="2" data-tex="\mathbf b"></button><button data-along="3" data-tex="\mathbf c"></button>
+          </span>
+          <button id="fit">Fit view</button>
         </div>
-      </fieldset>
-    </form>
-    <div id="cached" hidden>A matching calculation is stored locally. <button id="reuse">Open Saved Result</button></div>
-    <div class="stage-head"><span id="run-status" role="status"></span><button id="stop" hidden>Cancel</button></div>
-    <details id="run-output" hidden><summary>Details</summary><pre id="log"></pre></details>
-    <details id="past" hidden><summary>Run History</summary><div id="history"></div></details>
-  </dialog>
-  <main id="start">
-    <h1>General Linked Cluster</h1>
-    <p class="lead">Run a linked-cluster expansion in your browser, or open a saved result to compare successive orders and Padé approximants.</p>
+      </div>
+      <div id="scene">
+        <canvas id="crystal" aria-label="Interactive model. Select sites and bonds. Drag to orbit spatial models or pan planar models."></canvas>
+        <div id="labels"></div>
+        <canvas id="triad" width="160" height="160" aria-hidden="true"></canvas>
+      </div>
+      <div id="view-controls">
+        <div class="buttons">
+          <label><input type="checkbox" id="show-cell" checked> Unit cell</label>
+          <label><input type="checkbox" id="show-bonds" checked> Bonds</label>
+          <label><input type="checkbox" id="show-labels" checked> Labels</label>
+          <label>Cells <select id="repeat" aria-label="Neighbouring cells">
+            <option value="0">Central</option><option value="1">± 1</option>
+            <option value="2" selected>± 2</option><option value="3">± 3</option>
+          </select></label>
+        </div>
+        <span id="gestures"></span>
+      </div>
+      <div id="model-strip"><div id="hamiltonian"></div><div id="inventory"></div></div>
+    </section>
+    <aside class="viewer-side" id="work-controls">
+      <div id="model-controls">
+        <div class="side-tabs">
+          <div id="model-tabs" class="switch">
+            <button data-page="lattice-tab">Lattice</button>
+            <button data-page="sites-tab">Sites</button>
+            <button data-page="bonds-tab">Bonds</button>
+            <button data-page="parameters-tab">Parameters</button>
+            <button data-page="model-check">Check</button>
+          </div>
+        </div>
+        <div class="row" id="editor-history"><span id="draft-status" role="status">Model draft</span>
+          <div class="buttons"><button id="model-undo">Undo</button><button id="model-redo">Redo</button></div>
+        </div>
+        <div id="lattice-tab">
+          <div class="section">
+            <div class="row"><h3>Unit cell</h3><button id="blank">New blank cell</button></div>
+            <label class="row">Name <input id="model-name" maxlength="100" type="text"></label>
+            <div class="row"><span>Periodic dimensions</span>
+              <div class="switch" id="dims"><button data-d="1">1D</button><button data-d="2">2D</button><button data-d="3">3D</button></div>
+            </div>
+            <div id="vectors"></div>
+            <div id="metric" class="math-line"></div>
+          </div>
+          <div class="section">
+            <div class="row"><h3>Basis</h3><button id="quick-site">Add site</button></div>
+            <div id="basis"></div>
+          </div>
+          <details class="side-section" open><summary>Lattice library</summary>
+            <div id="library"></div>
+          </details>
+          <details class="side-section"><summary>Model files</summary>
+            <p>Load a GLC Visual model or a native spin input. Cell coordinates and exchanges stay editable.</p>
+            <div class="buttons"><button id="load-model">Open model</button><button id="save-model">Save model</button>
+            <input type="file" hidden id="model-file" accept=".json"></div>
+          </details>
+        </div>
+        <div id="sites-tab" hidden>
+          <div class="section">
+            <div class="row"><h3>Basis sites</h3><button id="add-site">Add site</button></div>
+            <div id="site-list"></div>
+            <div id="site-form"></div>
+          </div>
+          <div class="section"><h3>Uniform field</h3><div id="field"></div>
+            <p>A field on a site replaces the uniform field at that site.</p>
+          </div>
+        </div>
+        <div id="bonds-tab" hidden>
+          <div class="section">
+            <div class="row"><h3>Neighbour shells</h3><button id="more-shells">More</button></div>
+            <div id="shells"></div>
+            <label id="preview-controls" class="row" hidden>Show neighbours of <select id="preview-center"></select></label>
+            <p id="shell-help">Select a distance to isolate the complete shell. Coordination counts neighbours at each site. Links count bonds once per cell.</p>
+          </div>
+          <div class="section">
+            <div class="row"><h3>Bonds per cell</h3><button id="manual">Add bond</button></div>
+            <div id="new-bond" hidden></div>
+            <div id="bond-editor"></div>
+            <div id="bond-list"></div>
+          </div>
+        </div>
+        <div id="parameters-tab" hidden>
+          <div class="section">
+            <div class="row"><h3>Exchange parameters</h3><button id="add-parameter">Add parameter</button></div>
+            <p>Share a coupling across bonds or shells. Changing its value changes the input to the next run.</p>
+            <div id="parameters"></div>
+          </div>
+          <div id="bind-section" class="section">
+            <h3>Assign an isotropic exchange</h3>
+            <div id="bind-parameter"></div>
+            <p>This replaces the selected exchanges. Edit individual coefficient matrices in Bonds.</p>
+          </div>
+        </div>
+        <div id="model-check" hidden>
+          <h3>Hamiltonian</h3>
+          <div id="model-equation"></div>
+          <div id="validation"></div>
+          <button id="check-model">Check with GLC</button>
+          <pre id="model-report"></pre>
+        </div>
+        <p id="model-error" role="alert"></p>
+        <div class="foot row"><a href="#/files">Projects</a><a href="#/run" class="primary">Set up calculation →</a></div>
+      </div>
+      <div id="run-controls" hidden>
+        <div class="side-tabs"><div id="run-tabs" class="switch">
+          <button data-page="expansion">Expansion</button><button data-page="measures">Measure</button>
+          <button data-page="limits">Limits</button><button data-page="past">History</button>
+        </div></div>
+        <form id="run-form">
+          <fieldset id="run-options">
+            <div id="expansion">
+              <div class="section">
+                <div class="row"><h3>Calculation</h3><a href="#/model">Edit model</a></div>
+                <label class="row">Expansion <select id="kind">
+                  <option value="high_temperature">High temperature</option>
+                  <option value="ising">Ising</option><option value="high_field">High field</option>
+                  <option value="local_product">Local product</option>
+                </select></label>
+                <label class="row">Expansion order <input id="order" type="number" value="6" min="1" required></label>
+                <label class="row">Algorithm <select id="algorithm"><option value="">GLC default</option><option value="clusters">Interaction clusters</option><option value="sites">Induced sites</option></select></label>
+                <div id="reference"></div>
+              </div>
+              <div class="section"><h3>Measurements</h3><div id="measure-summary"></div><button type="button" id="edit-measure">Choose measurements</button></div>
+            </div>
+            <div id="measures" hidden>
+              <div class="section"><h3>Measured quantities</h3><div id="thermal"></div>
+                <div id="probes"></div><button type="button" id="add-probe">Add operator</button>
+              </div>
+              <div class="section" id="extra-measures"></div>
+            </div>
+            <div id="limits" hidden>
+              <div class="section"><h3>Enumeration</h3>
+                <label class="row">Maximum clusters <input id="limit" type="number" min="1" placeholder="GLC default"></label>
+                <label class="row">States per support <input id="max-states" type="number" min="1" placeholder="GLC default"></label>
+              </div>
+              <div class="section"><h3>Workspace limits</h3>
+                <label class="row">Support memory (MiB) <input type="number" id="support" min="1" max="1024" value="1024" required></label>
+                <label class="row">Local memory (MiB) <input type="number" id="local" min="1" max="1024" value="1024" required></label>
+                <p>Each limit applies to its own workspace. Browser and Python memory are additional.</p>
+              </div>
+            </div>
+            <div id="past" hidden><h3>Saved calculations</h3><div id="history"></div></div>
+          </fieldset>
+          <div class="section">
+            <p id="solver"></p>
+            <div id="cached" hidden>Matching local calculation <button type="button" id="reuse">Open saved result</button></div>
+            <div class="buttons">
+              <button id="go" class="primary" type="submit">Run</button>
+              <button id="stop" type="button" hidden>Cancel</button>
+              <button id="inspect" type="button">Inspect input</button>
+              <button id="script" type="button">Save Python</button>
+            </div>
+            <p id="run-status" role="status"></p>
+            <details id="run-output" hidden><summary>Calculation details</summary><pre id="log"></pre></details>
+          </div>
+        </form>
+      </div>
+    </aside>
+  </section>
+  <main id="start" hidden>
+    <h1 id="files-title">Projects</h1>
+    <p class="lead">Open a result from GLC, a saved project or an example. Projects are stored in this browser.</p>
     <button id="drop">
       <svg viewBox="0 0 32 32" width="36" height="36" aria-hidden="true">
         <path d="M16 3v17m-7-7 7 7 7-7M4 20v7h24v-7" fill="none" stroke="currentColor" stroke-width="1.6"/>
@@ -113,18 +217,19 @@
     <section><h2>Example Results</h2>
       <div id="examples">
         <a class="start-card" href="#/example/square"><svg viewBox="0 0 100 78" aria-hidden="true"></svg>
-          <strong>Square Heisenberg</strong><span>Antiferromagnet · <i>S</i> = ½</span><small>High temperature · Order 9</small></a>
+          <strong>Square Heisenberg</strong><span>Antiferromagnet · <span data-tex="S=\tfrac12"></span></span><small>High temperature · Order 9</small></a>
         <a class="start-card" href="#/example/planar"><svg viewBox="0 0 100 78" aria-hidden="true"></svg>
-          <strong>Classical Planar</strong><span>Square ferromagnet · <i>J</i> = −1</span><small>High temperature · Order 6</small></a>
+          <strong>Classical Planar</strong><span>Square ferromagnet · <span data-tex="J=-1"></span></span><small>High temperature · Order 6</small></a>
         <a class="start-card" href="#/example/dimer"><svg viewBox="0 0 100 78" aria-hidden="true"></svg>
-          <strong>Alternating Chain</strong><span>Heisenberg dimers · <i>J</i>₂ / <i>J</i>₁ = 0.3</span><small>Local product · Order 4</small></a>
+          <strong>Alternating Chain</strong><span>Heisenberg dimers · <span data-tex="J_2/J_1=0.3"></span></span><small>Local product · Order 4</small></a>
       </div>
     </section>
+    <p class="links"><a href="benchmark.html">Benchmark</a> · <a href="https://github.com/jeffrau/glc-visual">Source</a></p>
     <details class="privacy"><summary>Your files never leave your device</summary>
       <p>Projects and original results are kept in this browser’s IndexedDB. Save a project file to keep a copy before clearing site data or switching devices. Include the matching .sites.json file when opening a grouped calculation.</p>
     </details>
   </main>
-  <div class="viewer" hidden>
+  <div class="viewer" id="results" hidden>
     <div class="viewer-stage">
       <div class="stage-head">
         <h1 id="title"></h1>
@@ -133,9 +238,9 @@
         </div>
       </div>
       <div id="graph">
-        <div class="chart" aria-label="Plot. Use plus and minus to zoom, arrow keys to pan and Home to reset."></div><div id="legend"></div><output id="values" hidden></output>
+        <div id="plot-area"><div class="chart" aria-label="Plot. Use plus and minus to zoom, arrow keys to pan and Home to reset."></div></div><div id="legend"></div><output id="values" hidden></output>
         <div class="range">
-          <label>Variable <select id="variable"></select></label>
+          <div id="axis-select" class="switch" role="group" aria-label="Variable"></div><select id="variable" hidden></select>
           <label>From <input type="number" id="from" step="any"></label>
           <label>To <input type="number" id="to" step="any"></label>
           <button id="reset">Reset</button>
@@ -144,7 +249,7 @@
         </div>
       </div>
       <div id="numbers" hidden>
-        <table><thead><tr><th><i>n</i></th><th>Coefficient</th><th>Ratio to Previous</th><th>Sign</th></tr></thead>
+        <table><thead><tr><th data-tex="n"></th><th>Coefficient <span data-tex="a_n"></span></th><th>Ratio to Previous</th><th>Sign</th></tr></thead>
           <tbody id="coefficients"></tbody>
         </table>
         <div class="copy"><button id="csv">Save CSV</button><button id="python">Copy Python List</button><button id="tex">Copy LaTeX Table</button><span role="status" id="copied"></span></div>
@@ -154,15 +259,14 @@
       <div class="side-tabs">
         <div class="side-pages switch" role="tablist" aria-label="Result views">
           <button role="tab" id="series" aria-controls="browse" class="active">Series</button>
-          <button role="tab" id="pade" aria-controls="analysis">Padé</button>
           <button role="tab" id="figure" aria-controls="format">Figure</button>
-          <button role="tab" id="diagnostics" aria-controls="metadata">Diagnostics</button>
         </div>
       </div>
       <div id="browse" role="tabpanel">
         <details class="side-section" open><summary>Result</summary>
           <select id="result" aria-label="Result"></select>
           <dl id="facts"></dl>
+          <button id="restore-model" hidden>Open model for editing</button>
           <div class="buttons"><button id="download">Save Result</button><button id="map" hidden>Site Map</button><button id="remove">Delete</button></div>
           <p id="missing-map" hidden>Include the matching .sites.json file when opening this result to keep physical site assignments.</p>
         </details>
@@ -172,14 +276,7 @@
           </div>
           <nav id="tree" aria-label="Available series"></nav>
         </details>
-        <details class="side-section"><summary>Project</summary>
-          <label>Name <input type="text" id="rename" maxlength="160"></label>
-          <div class="buttons"><button id="undo">Undo</button><button id="redo">Redo</button></div>
-          <p id="saved" role="status"></p>
-        </details>
-      </div>
-      <div id="analysis" role="tabpanel" hidden>
-        <details class="side-section" open><summary>Padé Table</summary>
+        <details id="analysis" class="side-section"><summary>Padé table</summary>
           <div class="buttons">
             <select id="method" aria-label="Approximant"><option value="pade">Padé</option><option value="dlog">Dlog-Padé</option></select>
             <label>Max degree <input type="number" id="degree" min="1" max="12" value="6" required></label>
@@ -192,10 +289,13 @@
             <button id="fit-download">Save Table</button>
           </div>
           <p id="spread"></p>
+          <p>Click a value to plot its curve. Struck values are ineligible. Select any rejection to see the reason.</p>
         </details>
-        <details class="side-section" open><summary>Reading the Table</summary>
-          <p>Select a value to plot its curve. Rows give the numerator degree and columns the denominator degree. Struck values are ineligible. Select a rejected entry to see GLC’s reason.</p>
-          <p>Move the marker to evaluate the fits. Values use the series variable, so temperature is converted to β. Dlog-Padé plots the logarithmic derivative.</p>
+        <details class="side-section"><summary>Diagnostics</summary><div id="metadata"></div></details>
+        <details class="side-section"><summary>Project</summary>
+          <label>Name <input type="text" id="rename" maxlength="160"></label>
+          <div class="buttons"><button id="undo">Undo</button><button id="redo">Redo</button></div>
+          <p id="saved" role="status"></p>
         </details>
       </div>
       <div id="format" role="tabpanel" hidden>
@@ -212,14 +312,18 @@
             <select id="corner" aria-label="Legend position"><option value="left">Left</option><option value="right">Right</option></select>
           </div>
         </details>
+        <details class="side-section" open><summary>Curves</summary>
+          <label>Palette <select id="palette"><option value="mineral">Ocean and ochre</option><option value="ink">Graphite</option><option value="iris">Indigo and rose</option></select></label>
+          <div id="curve-colors"></div>
+        </details>
         <details class="side-section" open><summary>Labels</summary>
           <label>Horizontal axis <input type="text" id="x" maxlength="160" spellcheck="false"></label>
           <label>Vertical axis <input type="text" id="y" maxlength="160" spellcheck="false"></label>
           <label>Annotation <input type="text" id="note" maxlength="160" spellcheck="false" placeholder="Optional"></label>
-          <p>Enclose LaTeX in dollar signs, as in $T/J$. Press Enter to apply.</p>
+          <p>Use dollar signs around math. Press Enter to apply.</p>
         </details>
         <details class="side-section" id="compare"><summary>Compare with Data</summary>
-          <p>Choose a CSV file with x, y and optional uncertainties. Use a third column for Δy or four columns for x, y, Δx, Δy. Match the current axis units.</p>
+          <p>Import <span data-tex="x,y"></span>, optionally followed by <span data-tex="\Delta y"></span> or <span data-tex="\Delta x,\Delta y"></span> in the same units.</p>
           <input type="file" accept=".csv,.tsv,.txt" aria-label="Comparison data" id="points">
           <p id="point-summary"></p><button id="clear-data" hidden>Remove Data</button>
         </details>
@@ -232,10 +336,10 @@
           </div>
         </details>
         <details class="side-section"><summary>Plot Controls</summary>
-          <p>Drag across an interval to zoom. Shift-drag to pan. Double-click the plot to reset or an axis title to edit it. With the plot focused, use + and − to zoom, the arrow keys to pan and Home to reset.</p>
+          <p>Drag a rectangle to zoom both axes. Shift-drag to pan. Double-click the plot to reset or an axis title to edit it. With the plot focused, use + and − to zoom, the arrow keys to pan and Home to reset.</p>
         </details>
       </div>
-      <div id="metadata" role="tabpanel" hidden></div>
+
     </aside>
   </div>
 </body>

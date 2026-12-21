@@ -15,4 +15,6 @@ Each module worker owns one interpreter and processes one JSON request at a time
 | spectrum | handle, momenta, optional at and order | GLC spectrum |
 | release | handle | null |
 
-The run format is illustrated by the three JSON files in `examples/`. Only the capabilities of this first build are accepted. `init` returns `type: "ready"`. Other successes return `type: "done"` and a `value`. Exceptions return `type: "error"` and an `error` object containing type, message and traceback. Intermediate events are `progress` with size, count and elapsed seconds, or `log` with a line. Terminating the worker cancels the active request and invalidates all handles.
+The run format is illustrated by the three JSON files in `examples/`. The bridge accepts `high_temperature`, `ising` with per-site `axes`, `high_field` with optional `reference_fields`, and `local_product` using the model's blocks. Each bond has a scalar exchange or a constant matrix plus named matrix terms. The bridge resolves parameter values before calling GLC. Only floating arithmetic and explicit symmetry-off calculations are available.
+
+ `init` returns `type: "ready"`. Other successes return `type: "done"` and a `value`. Exceptions return `type: "error"` and an `error` object containing type, message and traceback. Intermediate events are `progress` with size, count and elapsed seconds, or `log` with a line. Terminating the worker cancels the active request and invalidates all handles.

@@ -6,9 +6,11 @@ import { createFigure } from '../figure/figure.js';
 import { presets } from '../figure/layout.js';
 
 export const symbol = v => v === 'beta' ? 'β' : v === 'lambda' ? 'λ' : v;
-const colors = ['#111111', '#1f62c9', '#c62828', '#009e73'];
+import { tex, decimal } from '../ui/math.js';
+import { lineColor, palettes } from './colors.js';
 const dashes = ['none', '5 2', '1 1.8', '5 1.8 1 1.8'];
-const defaultX = v => v === 'T' ? '$T = 1/\\beta$' : v === 'beta' ? '$\\beta$' : '$\\lambda$';
+const defaultX = v => v === 'T' ? '$T = 1/\\beta$' : v === 'beta' ? '$\\beta$' :
+  v === 'lambda' ? '$\\lambda$' : '$'+(String(v).replace(/[^A-Za-z0-9]/g,'') || 'x')+'$';
 const defaultRange = v => v === 'T' ? [1, 4] : [0, 1];
 const valid = (r, v) => Array.isArray(r) && r.length === 2 && r.every(Number.isFinite) &&
   Number.isFinite(r[1] - r[0]) && r[1] > r[0] && (v !== 'T' || r[0] > 0);
@@ -20,7 +22,14 @@ export function preview(series, { title, result, name, record, store, download, 
   const id = 'series-' + JSON.stringify([result, name]);
   const saved = store.project.figures.find(f => f.id === id);
   const panel = saved?.panels[0];
-  const fits = analysis({record, name, saved: panel, redraw: draw, download});
+  let yRange=valid(panel?.y?.range) ? panel.y.range : null;
+  const fits = analysis({record, name, saved: panel, redraw() { yRange=null; draw(); }, download});
+  $('palette').value=Object.hasOwn(palettes,saved?.palette) ? saved.palette : 'mineral';
+  let overrides=Object.create(null);
+  for (const [key,color] of Object.entries(saved?.overrides || {})) {
+    if (/^#[a-f0-9]{6}$/i.test(color)) overrides[key]=color;
+  }
+  $('palette').onchange=()=>{overrides=Object.create(null);draw();};
   const imported = panel?.traces?.find(t => t.kind === 'points' && t.source?.kind === 'data')?.source;
   let points = validPoints(imported?.data) ? imported.data : null;
   let units = imported?.variable;
@@ -44,6 +53,14 @@ export function preview(series, { title, result, name, record, store, download, 
   if (series.variable === 'beta') axes.push(new Option('T = 1/β', 'T'));
   $('variable').replaceChildren(...axes);
   $('variable').disabled = axes.length === 1;
+  $('axis-select').replaceChildren(...axes.map(axis=>{
+    const b=document.createElement('button');
+    tex(defaultX(axis.value).slice(1,-1),b);
+    b.dataset.axis=axis.value;
+    b.setAttribute('aria-label',symbol(axis.value));
+    b.onclick=()=>{$('variable').value=axis.value;$('variable').onchange();};
+    return b;
+  }));
   if (axes.some(axis => axis.value === panel?.x?.variable)) $('variable').value = panel.x.variable;
   const variable = () => $('variable').value;
   $('preset').value = Object.hasOwn(presets, saved?.preset) ? saved.preset : 'journal-single';
@@ -53,12 +70,14 @@ export function preview(series, { title, result, name, record, store, download, 
   $('x').value = label(panel?.x?.label, defaultX(variable()));
   const unit = title === 'Heat Capacity' ? 'C' : title === 'Entropy' ? 'S' : '';
   $('y').value = label(panel?.y?.label, unit ? '$' + unit + '/k_{\\mathrm B}$' : title.replaceAll('$', ''));
+  const known = {Energy:'E',Susceptibility:'\\chi','Log Partition Function':'\\ln Z',Observable:'\\langle Q\\rangle'};
+  if (panel?.y?.label==null && Object.hasOwn(known,title)) $('y').value='$'+known[title]+'$';
   $('note').value = label(panel?.annotations?.[0]?.text, '');
   $('dpi').value = saved?.dpi === 600 ? '600' : '300';
   let range = valid(panel?.x?.range, variable()) ? panel.x.range : defaultRange(variable());
   let figure;
   let at = panel?.markers?.[0]?.value;
-  $('evaluate').checked = Number.isFinite(at) || !$('analysis').hidden;
+  $('evaluate').checked = Number.isFinite(at) || $('analysis').open;
   function marker(value, commit) {
     at = Number.isFinite(value) && value >= range[0] && value <= range[1] ? value : range[0] + (range[1] - range[0]) / 2;
     $('point').value = at;
@@ -66,9 +85,9 @@ export function preview(series, { title, result, name, record, store, download, 
     $('at').hidden = $('values').hidden = !on;
     figure.setMarker(on ? at : null);
     const t = variable() === 'T' ? 1 / at : at;
-    fits.refresh(t, !$('analysis').hidden);
-    $('values').textContent = fits.size ? (fits.size + ' selected fits · See the Padé table for values') : orders.filter(n => !hidden.has(n)).map(n =>
-      'Order ' + n + ' = ' + evaluate(c,t,n).toPrecision(8)).join('   ·   ');
+    fits.refresh(t, $('analysis').open);
+    if (on && fits.size) $('values').textContent=fits.size+' selected fits · See the Padé table for values';
+    else if (on) $('values').replaceChildren(...orders.filter(n=>!hidden.has(n)).map(n=>tex('S_{'+n+'}='+decimal(evaluate(c,t,n)))));
     if (commit) draw();
   }
   $('evaluate').onchange = () => marker(at, true);
@@ -82,11 +101,12 @@ export function preview(series, { title, result, name, record, store, download, 
     icon.setAttribute('width', 27);
     icon.setAttribute('height', 8);
     line.setAttribute('d', 'M0 4h27');
-    line.setAttribute('stroke', colors[i]);
+
     line.setAttribute('stroke-width', 2);
     line.setAttribute('stroke-dasharray', dashes[i]);
     icon.append(line);
-    button.append(icon, 'Order ' + order);
+    button.append(icon, tex('n='+order));
+    button.setAttribute('aria-label','Order '+order);
     button.onclick = () => {
       if (!hidden.delete(order) && hidden.size < orders.length - 1) hidden.add(order);
       draw();
@@ -102,17 +122,20 @@ export function preview(series, { title, result, name, record, store, download, 
     return { x, y: x.map(t => evaluate(c, variable === 'T' ? 1 / t : t, order)) };
   }
 
-  function change(next, field) {
+  function change(next, field, vertical=null) {
     if (field) { edit(field); return; }
     next ??= defaultRange(variable());
     if (!valid(next, variable())) {
       notice(new Error('Use an increasing interval. Temperature must be positive.'));
       return;
     }
+    if (vertical && !valid(vertical)) return;
+    yRange=vertical;
     range = next;
     draw();
   }
   function draw() {
+    for (const b of $('axis-select').children) b.setAttribute('aria-pressed',String(b.dataset.axis===variable()));
     $('from').value = range[0];
     $('to').value = range[1];
     const preset = $('preset').value;
@@ -120,23 +143,35 @@ export function preview(series, { title, result, name, record, store, download, 
     $('dimensions').textContent = width + ' × ' + height + ' in · ' + fontSize + ' pt';
     if (!Number.isFinite(at) || at < range[0] || at > range[1]) at = range[0] + (range[1] - range[0]) / 2;
     const spec = {
-      schema: 1, id, name: title, preset, dpi: Number($('dpi').value),
+      schema: 1, id, name: title, preset, palette:$('palette').value, overrides:{...overrides}, dpi: Number($('dpi').value),
       size: { width, height, unit: 'in' }, style: { fontSize, grid: $('grid').checked },
       panels: [{
-        id: 'a', x: { range, variable: variable(), label: $('x').value }, y: { range: null, label: $('y').value },
+        id: 'a', x: { range, variable: variable(), label: $('x').value }, y: { range: yRange, label: $('y').value },
         markers: $('evaluate').checked ? [{id: 'x0', axis: 'x', value: at}] : [],
         legend: { show: $('key').checked, at: [$('corner').value === 'right' ? .68 : .055, .09] },
         annotations: $('note').value.trim() ? [{ text: $('note').value, at: [.5, .09] }] : [],
         traces: orders.map((order, i) => ({
           id: String(order), kind: 'line', hidden: hidden.has(order),
           source: { kind: 'partial-sum', result, series: name, variable: variable(), order },
-          label: '$n = ' + order + '$', style: { color: colors[i], width: .95, dash: dashes[i] }
+          label: '$n = ' + order + '$', style: { width: .95, dash: dashes[i] }
         }))
       }]
     };
     const primary = spec.panels[0];
     if (fits.size) primary.traces = [];
     fits.decorate(primary);
+    $('curve-colors').replaceChildren(...primary.traces.map((t,i)=>{
+      const color=lineColor(spec.palette,overrides,t.id,i);
+      t.style.color=color;
+      if (!fits.size) buttons[i].querySelector('path').setAttribute('stroke',color);
+      const field=document.createElement('input');
+      field.type='color';
+      field.value=color;
+      field.onchange=()=>{overrides[t.id]=field.value;draw();};
+      const row=document.createElement('label');
+      row.append(field,tex(t.label.slice(1,-1)));
+      return row;
+    }));
     $('legend').hidden = fits.size > 0;
     $('clear-data').hidden = !points;
     $('point-summary').textContent = '';

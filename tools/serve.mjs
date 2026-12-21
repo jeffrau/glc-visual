@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { extname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript',
+const types = { '.woff2': 'font/woff2', '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript',
   '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json',
   '.py': 'text/plain', '.whl': 'application/octet-stream', '.zip': 'application/zip' };
 
@@ -12,7 +12,7 @@ export async function serve(port = 0) {
   const server = createServer(async (request, response) => {
     const path = request.url.split('?')[0].slice(1) || 'index.html';
     try {
-      if (!/^(index\.html|benchmark\.html|sw\.js|[\w-]+\.css|(?:src|workers|schemas|examples|py\/glcapp|wheels|node_modules\/(?:pyodide|mathjax|@mathjax\/mathjax-stix2-font))\/[\w./-]+)$/.test(path)
+      if (!/^(index\.html|benchmark\.html|sw\.js|[\w-]+\.css|(?:src|workers|schemas|examples|py\/glcapp|wheels|node_modules\/(?:pyodide|three|katex|@fontsource\/stix-two-text|mathjax|@mathjax\/mathjax-stix2-font))\/[\w./-]+)$/.test(path)
           || path.includes('..') || !types[extname(path)]) throw new Error();
       const data = await readFile(path);
       response.writeHead(200, { 'Content-Type': types[extname(path)], 'Cache-Control': 'no-store' });

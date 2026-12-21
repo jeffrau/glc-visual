@@ -1,3 +1,4 @@
+import {tex,decimal} from '../ui/math.js';
 import { layout, extent, zoom } from './layout.js';
 import { geometry } from './traces.js';
 import { outline } from './math.js';
@@ -56,7 +57,10 @@ export function createFigure(container, initial, { resolve, onChange, onMarker, 
       t.source.kind === 'data' ? t.source.data : resolve(t.source, panel.x.range)));
     if (generation !== version) return;
     const font = style.fontSize;
-    const g = layout(size, font, panel.x.range, panel.y.range || extent(data));
+    const yRange=panel.y.range || extent(data);
+    const g=layout(size,font,panel.x.range,yRange);
+    g.xr=panel.x.range;
+    g.yr=yRange;
     const { left, right, top, bottom, px, py, width, height } = g;
     const root = svg('svg', { viewBox: `0 0 ${width} ${height}`, role: 'img', 'aria-label': snapshot.name,
       width: size.width + 'in', height: size.height + 'in', fill: '#111111' });
@@ -71,9 +75,6 @@ export function createFigure(container, initial, { resolve, onChange, onMarker, 
       if (!tex) return;
       const node = svg('g', { transform: `translate(${x},${y}) rotate(${rotate})` });
       if (field) node.setAttribute('data-label', field);
-      const fallback = svg('text', { 'font-size': pt, 'text-anchor': anchor === .5 ? 'middle' : anchor ? 'end' : 'start',
-        y: pt * .33 }, tex.replaceAll('$', ''));
-      node.append(fallback);
       root.append(node);
       labels.push(async () => {
         const box = await typeset(tex, pt);
@@ -140,121 +141,147 @@ export function createFigure(container, initial, { resolve, onChange, onMarker, 
       else container.replaceChildren(root, selection, readout, marker);
       positionMarker();
     }
-    if (!paper) display();
+
     // Swap all labels together. A TeX error leaves the last valid rendering intact.
     const replacements = await Promise.all(labels.map(make => make()));
     if (version !== generation) return;
     replacements.forEach(apply => apply());
     paper = root;
+    container.setAttribute('aria-busy','false');
     display();
   }
   function update(next) {
     spec = next;
+    container.setAttribute('aria-busy','true');
     const generation = ++version;
     ready = render(next, generation);
-    ready.catch(error => { if (generation === version) onError(error); });
+    ready.catch(error => { if (generation === version) {
+      container.setAttribute('aria-busy','false');
+      onError(error);
+    } });
   }
-  const range = () => spec.panels[0].x.range;
+  const range = () => grid?.xr ?? spec.panels[0].x.range;
+  const span = r => r[1]-r[0];
+  const clamp = v => Math.max(0,Math.min(1,v));
+  const mix = (r,f) => r[0] + f*span(r);
+  const crop = (r,a,b) => [mix(r,Math.min(a,b)),mix(r,Math.max(a,b))];
   function fraction(event) {
-    const matrix = container.querySelector('svg').getScreenCTM().inverse();
-    const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix);
-    return Math.max(0, Math.min(1, (point.x - grid.left) / (grid.right - grid.left)));
+    const mat=paper.getScreenCTM();
+    const {left,right,top,bottom}=grid;
+    const x=clamp(((event.clientX-mat.e)/mat.a-left)/(right-left));
+    const y=clamp((bottom-(event.clientY-mat.f)/mat.d)/(bottom-top));
+    const rect=container.getBoundingClientRect();
+    return {x,y, u: (left+x*(right-left))*mat.a+mat.e-rect.left,
+      v:(bottom-y*(bottom-top))*mat.d+mat.f-rect.top};
   }
-  let drag, pinch;
-  const touches = new Map();
+  let drag,pinch;
+  const touches=new Map();
   function movePoint(f) {
-    const [a, b] = range();
-    point = a + f * (b - a);
+    point=mix(range(),f);
     positionMarker();
-    onMarker?.(point, false);
+    onMarker?.(point,false);
+  }
+  function axes(factor,pos) {
+    onChange(zoom(grid.xr,pos.x,factor),null,zoom(grid.yr,pos.y,factor));
+  }
+  function pair() {
+    const [a,b]=touches.values();
+    return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.max(2,Math.hypot(a.u-b.u,a.v-b.v))};
   }
   listen('pointerdown', event => {
-    if (!grid || event.button !== 0 || event.target.closest('[data-label]')) return;
+    if (!paper || event.button!==0 || event.target.closest('[data-label]')) return;
     container.setPointerCapture(event.pointerId);
-    readout.hidden = true;
-    if (event.pointerType === 'touch') {
-      touches.set(event.pointerId, fraction(event));
-      if (touches.size === 2) {
-        const [a,b] = touches.values();
-        pinch = { center: (a + b) / 2, distance: Math.abs(a - b) };
-        drag = null;
-        selection.hidden = true;
+    readout.hidden=true;
+    const start=fraction(event);
+    if (event.pointerType==='touch') {
+      touches.set(event.pointerId,start);
+      if (touches.size===2) {
+        pinch=pair();
+        drag=null;
+        selection.hidden=true;
         return;
       }
     }
-    drag = { marker: event.target === marker, id: event.pointerId, start: fraction(event), pan: event.shiftKey, x: event.clientX };
+    drag={marker:event.target===marker,id:event.pointerId,start,pan:event.shiftKey};
   });
   listen('pointermove', event => {
-    if (!grid) return;
-    const f = fraction(event);
-    if (touches.has(event.pointerId)) touches.set(event.pointerId, f);
+    if (!paper) return;
+    const pos=fraction(event);
+    if (touches.has(event.pointerId)) touches.set(event.pointerId,pos);
     if (pinch) return;
     if (drag) {
-      if (drag.id !== event.pointerId || drag.pan) return;
-      if (drag.marker) { movePoint(f); return; }
-      const rect = container.getBoundingClientRect();
-      selection.hidden = false;
-      selection.style.left = Math.min(event.clientX, drag.x) - rect.left + 'px';
-      selection.style.width = Math.abs(event.clientX - drag.x) + 'px';
+      if (drag.id!==event.pointerId || drag.pan) return;
+      if (drag.marker) {movePoint(pos.x);return;}
+      const {start}=drag;
+      selection.hidden=false;
+      Object.assign(selection.style, {
+        left: Math.min(pos.u,start.u)+'px', top:Math.min(pos.v,start.v)+'px',
+        width:Math.abs(pos.u-start.u)+'px', height:Math.abs(pos.v-start.v)+'px'
+      });
       return;
     }
     if (!samples.length) return;
-    const index = Math.round(f * (samples[0].x.length - 1));
-    readout.textContent = 'x = ' + samples[0].x[index].toPrecision(5) + '   ·   ' +
-      samples.map(s => s.label.replaceAll('$','') + '   ' + (s.y[index]?.toPrecision(6) ?? '—')).join('   ·   ');
-    readout.hidden = false;
+    const index=Math.round(pos.x*(samples[0].x.length-1));
+    const x=samples[0].x[index];
+    const values=samples.slice(0,5).map(s=>s.label.replaceAll('$','')+'\\colon '+
+      (s.y[index] == null ? '\\text{—}' : decimal(s.y[index])));
+    const variable=spec.panels[0].x.variable;
+    tex((variable==='T'?'T':variable==='beta'?'\\beta':'\\lambda')+'='+decimal(x)+'\\qquad '+values.join('\\quad '),readout);
+    readout.hidden=false;
   });
   listen('pointerup', event => {
-    if (pinch && touches.size === 2) {
-      const [a,b] = touches.values();
-      const scale = Math.max(.02, pinch.distance) / Math.max(.02, Math.abs(a - b));
-      const [min,max] = range();
-      const origin = min + (max - min) * (pinch.center - scale * (a + b) / 2);
-      pinch = null;
+    if (pinch && touches.size===2) {
+      const after=pair(), scale=pinch.d/after.d;
+      const shift=(r,key)=>zoom(r,pinch[key],scale).map(x=>x+(pinch[key]-after[key])*span(r)*scale);
+      const x=shift(grid.xr,'x'),y=shift(grid.yr,'y');
+      pinch=null;
       touches.clear();
-      onChange([origin, origin + (max - min) * scale]);
+      onChange(x,null,y);
       return;
     }
     touches.delete(event.pointerId);
-    if (!drag || event.pointerId !== drag.id) return;
-    if (drag.marker) {
-      drag = null;
-      movePoint(fraction(event));
-      onMarker?.(point, true);
-      return;
+    if (!drag || event.pointerId!==drag.id) return;
+    const {start,pan,marker:grab}=drag;
+    const end=fraction(event);
+    drag=null;
+    selection.hidden=true;
+    if (grab) {movePoint(end.x);onMarker?.(point,true);return;}
+    const dx=Math.abs(end.u-start.u),dy=Math.abs(end.v-start.v);
+    if (pan) {
+      if (dx+dy<3) return;
+      const shift=(r,key)=>r.map(x=>x+(start[key]-end[key])*span(r));
+      onChange(shift(grid.xr,'x'),null,shift(grid.yr,'y'));
+    } else if (dx>=4 && dy>=4) {
+      onChange(crop(grid.xr,start.x,end.x),null,crop(grid.yr,start.y,end.y));
     }
-    selection.hidden = true;
-    const { start, pan } = drag;
-    drag = null;
-    const end = fraction(event), [a,b] = range();
-    if (Math.abs(end - start) < .01) return;
-    onChange(pan ? range().map(v => v - (end - start) * (b - a))
-      : [Math.min(start,end), Math.max(start,end)].map(f => a + f * (b - a)));
   });
-  listen('pointerleave', () => { readout.hidden = true; });
-  listen('pointercancel', () => { drag = pinch = null; touches.clear(); selection.hidden = true; });
-  listen('wheel', event => {
-    if (!grid) return;
+  listen('pointerleave',()=>{readout.hidden=true;});
+  listen('pointercancel',()=>{drag=pinch=null;touches.clear();selection.hidden=true;});
+  listen('wheel',event=>{
+    if (!paper) return;
     event.preventDefault();
-    onChange(zoom(range(), fraction(event), event.deltaY > 0 ? 1.2 : 1 / 1.2));
+    axes(event.deltaY>0?1.2:1/1.2,fraction(event));
   });
-  listen('dblclick', event => onChange(null, event.target.closest('[data-label]')?.dataset.label));
-  listen('keydown', e => {
-    const [a, b] = range();
-    if (e.target === marker && ['ArrowRight','ArrowLeft','Home','End'].includes(e.key)) {
-      const step = (e.key === 'ArrowRight' ? 1 : -1) * (e.shiftKey ? .1 : .01);
-      movePoint(e.key === 'Home' ? 0 : e.key === 'End' ? 1 : Math.max(0, Math.min(1, (point - a) / (b - a) + step)));
-      onMarker?.(point, true);
-    } else if (['+', '=', '-'].includes(e.key)) onChange(zoom(range(), .5, e.key === '-' ? 1.2 : 1 / 1.2));
-    else if (e.key === 'Home') onChange(null);
-    else if (['ArrowRight','ArrowLeft'].includes(e.key)) {
-      onChange(range().map(v => v + (e.key === 'ArrowRight' ? .1 : -.1) * (b - a)));
+  listen('dblclick',event=>onChange(null,event.target.closest('[data-label]')?.dataset.label));
+  listen('keydown',e=>{
+    if (!grid) return;
+    if (e.target===marker && ['ArrowRight','ArrowLeft','Home','End'].includes(e.key)) {
+      const step=(e.key==='ArrowRight'?1:-1)*(e.shiftKey?.1:.01);
+      movePoint(e.key==='Home'?0:e.key==='End'?1:clamp((point-range()[0])/span(range())+step));
+      onMarker?.(point,true);
+    } else if (['+','=','-'].includes(e.key)) axes(e.key==='-'?1.2:1/1.2,{x:.5,y:.5});
+    else if (e.key==='Home') onChange(null);
+    else if (['ArrowRight','ArrowLeft','ArrowUp','ArrowDown'].includes(e.key)) {
+      const step=['ArrowRight','ArrowUp'].includes(e.key)?.1:-.1;
+      const shift=r=>r.map(v=>v+step*span(r));
+      const vertical=['ArrowUp','ArrowDown'].includes(e.key);
+      onChange(vertical?grid.xr:shift(grid.xr),null,vertical?shift(grid.yr):grid.yr);
     } else return;
     e.preventDefault();
   });
-
   async function toSVG() {
-    await ready;
+    let current;
+    do { current=ready; await current; } while (current!==ready);
     return new XMLSerializer().serializeToString(paper);
   }
   async function canvasAt(dpi) {

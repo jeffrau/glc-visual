@@ -1,5 +1,5 @@
 import { runWorkspace } from './compute/run.js';
-import { bottomSheet } from './ui/sheet.js';
+import { tex, typeset } from './ui/math.js';
 import { sideHandle } from './ui/panes.js';
 import { drawLattice } from './ui/lattices.js';
 import { tree, seriesName, defaultSeries, readResult } from './io/results.js';
@@ -16,9 +16,11 @@ const show = (selector, visible) => { $(selector).hidden = !visible; };
 const path = (...parts) => '#/p/' + parts.map(encodeURIComponent).join('/');
 const seriesPath = (key, id, series) => path(key, 'series', id, series);
 const examples = ['square', 'planar', 'dimer'];
-let openKey, store, current, sheet, epoch = 0;
+let openKey, store, current, epoch = 0;
 let pendingSave, active, selected;
-const viewer = $('.viewer');
+const viewer = $('#results');
+typeset(document);
+sideHandle($('#studio'));
 sideHandle(viewer);
 for (const [i, svg] of [...document.querySelectorAll('.start-card svg')].entries()) drawLattice(svg, examples[i]);
 
@@ -68,14 +70,14 @@ $('#undo').onclick = () => { store.undo(); renderSeries(selected); };
 $('#redo').onclick = () => { store.redo(); renderSeries(selected); };
 
 function selectTab(tab) {
-  if (tab === 'figure' || tab === 'pade') stage(true);
+  if (tab === 'figure') stage(true);
   for (const button of document.querySelectorAll('[role=tab]')) {
     const on = button.id === tab;
     button.classList.toggle('active', on);
     button.setAttribute('aria-selected', String(on));
     document.getElementById(button.getAttribute('aria-controls')).hidden = !on;
   }
-  if (tab === 'pade') active?.showTable();
+  $('#results .viewer-side').scrollTop = 0;
 }
 for (const tab of document.querySelectorAll('[role=tab]')) tab.onclick = () => selectTab(tab.id);
 function stage(plot) {
@@ -109,7 +111,9 @@ function renderSeries(name) {
       link.href = seriesPath(openKey, record.id, key);
       link.title = key;
       link.setAttribute('aria-current', String(key === name));
-      link.onclick = () => sheet.set('peek');
+      const symbols = { 'Heat Capacity': 'C/k_{\\mathrm B}', Entropy: 'S/k_{\\mathrm B}',
+        Energy:'E', Susceptibility:'\\chi', 'Log Partition Function':'\\ln Z' };
+      if (symbols[link.textContent]) link.append(tex(symbols[link.textContent]));
       $('#tree').append(link);
     }
   }
@@ -122,11 +126,16 @@ function renderSeries(name) {
     ['Solver arithmetic', (result.arithmetic || 'floating') + (digits ? ' · ' + digits + ' digits' : '')]
   ]) $('#facts').append(el('dt', key), el('dd', value));
 
+  if (['beta','lambda'].includes(series.variable)) tex('\\'+series.variable,$('#facts dd:nth-of-type(3)'));
   const values = rows(series);
   $('#coefficients').replaceChildren();
   for (const row of values) {
     const tr = $('#coefficients').insertRow();
-    for (const value of row) tr.insertCell().textContent = value;
+    for (const value of row) {
+      const cell = tr.insertCell();
+      if (value === '—') cell.textContent = value;
+      else tex(String(value).replace(/e\+?(-?\d+)/i,'\\times10^{$1}').replace(/^(-?\d+)\/(\d+)$/,'\\frac{$1}{$2}'),cell);
+    }
   }
   $('#copied').textContent = '';
   $('#csv').onclick = () => download(name + '.csv', new Blob([
@@ -145,7 +154,7 @@ function renderSeries(name) {
   active = preview(series, { title, name, record, result: record.id, store, download, notice,
     edit(field) {
       selectTab('figure');
-      if (sheet.state === 'peek') sheet.set('half');
+
       const input = document.getElementById(field);
       input.closest('details').open = true;
       input.select();
@@ -164,6 +173,25 @@ function renderResult() {
   show('#map', !!record.sitesText);
   $('#map').onclick = () => download(file + '.sites.json', record.sitesText);
   show('#missing-map', !!result.local_schema && !record.sitesText);
+  const run = store.project.runs.find(r=>r.result===record.id);
+  const sample = store.project.results.find(ref=>ref.id===record.id)?.example;
+  const native = result.input?.model;
+  const supported = native?.lattice && native.sites?.every(s=>s.twice_spin || s.kind==='classical');
+  show('#restore-model', !!run || examples.includes(sample) || !!supported);
+  $('#restore-model').onclick = async () => {
+    try {
+      if (run) return await studio.restore(run);
+      if (examples.includes(sample)) {
+        const spec=JSON.parse(await read('examples/'+sample+'.json'));
+        spec.expansion.order=result.computed_order;
+        return await studio.restore(spec);
+      }
+      const op=result.input.observable;
+      const measurements=op?.direction ? [{kind:'observable', name:op.name, operator:op}] : [];
+      await studio.restore({modelSnapshot:native, measurements,
+        expansion:{...result.input.expansion,kind:result.backend,order:result.computed_order}});
+    } catch (error) { notice(error); }
+  };
   $('#metadata').replaceChildren();
   const remaining = Object.create(null);
   for (const [key, value] of Object.entries(result)) {
@@ -209,8 +237,27 @@ async function openSeries(key, resultId, name, token) {
   show('#start', false);
   viewer.hidden = false;
   document.body.classList.add('viewing');
-  if (!sheet) sheet = bottomSheet($('.viewer-side'));
+  $('#series-nav').href = seriesPath(key,resultId,name);
   renderSeries(name);
+}
+
+// Keep destructive confirmations in the same row. A route change cancels
+// the pending action, even if the next result reuses the same button.
+let dismissDelete;
+function askDelete(button,label,action) {
+  dismissDelete?.();
+  const agree=el('button',label), cancel=el('button','Cancel');
+  button.hidden=true;
+  button.after(agree,cancel);
+  const close=()=>{
+    agree.remove(); cancel.remove();
+    button.hidden=false;
+    dismissDelete=null;
+  };
+  dismissDelete=close;
+  cancel.onclick=()=>{ close(); button.focus(); };
+  agree.onclick=()=>{ close(); action(); };
+  cancel.focus({preventScroll:true});
 }
 
 async function recentProjects() {
@@ -225,11 +272,10 @@ async function recentProjects() {
     link.append(el('span', new Date(item.updated).toLocaleDateString()));
     const remove = el('button', '×');
     remove.setAttribute('aria-label', 'Delete ' + project.name);
-    remove.onclick = async () => {
-      if (!confirm('Delete ' + project.name + ' and all its results from this browser?')) return;
+    remove.onclick = () => askDelete(remove, 'Delete project and results', async () => {
       try { await persist(key, null, [], project.results.map(r => r.id)); await recentProjects(); }
       catch (error) { notice(error); }
-    };
+    });
     row.append(link, remove);
     $('#list').append(row);
   }
@@ -247,6 +293,7 @@ async function addResults(entries, existing = false, run = null) {
 }
 
 async function route() {
+  dismissDelete?.();
   const token = ++epoch;
   try {
     await Promise.all([schemas, flush()]);
@@ -256,31 +303,47 @@ async function route() {
       const url = 'examples/results/' + key + '.json';
       const [text, map] = await Promise.all([read(url), key === 'dimer' ? read(url + '.sites.json') : null]);
       if (token !== epoch) return;
-      const target = await addResults([resultRecord(text, map)]);
+      const entry = resultRecord(text, map);
+      entry.ref.example = key;
+      const target = await addResults([entry]);
       if (token !== epoch) return;
       history.replaceState(null, '', target);
       return route();
     }
-    if (page === 'p' && area === 'series') {
-      await openSeries(key, id, name, token);
-      if (token !== epoch) return;
-    } else {
-      document.body.classList.remove('viewing');
-      document.title = 'GLC · General Linked Cluster';
-      active?.destroy();
-      stopAnalysis();
-      active = openKey = store = current = null;
-      viewer.hidden = true;
-      show('#start', true);
-      $('#project').textContent = '';
-      await recentProjects();
+    const routeName=page==='p' || page==='series' ? 'series' : page==='files' ? 'files' : page==='run' ? 'run' : 'model';
+    for (const [i,link] of [...document.querySelectorAll('#spaces a')].entries()) {
+      if (routeName===['model','run','series','files'][i]) link.setAttribute('aria-current','page');
+      else link.removeAttribute('aria-current');
     }
-    for (const node of document.querySelectorAll('.start-link')) node.hidden = !viewer.hidden;
-    show('#home', !viewer.hidden);
-    show('#save', !viewer.hidden);
+    const modelPage=routeName==='model'||routeName==='run';
+    const resultPage=page==='p' && area==='series';
+    show('#studio', modelPage);
+    show('#start', !modelPage && !resultPage);
+    viewer.hidden=!resultPage;
+    document.body.classList.toggle('viewing',modelPage||resultPage);
+    show('#save',modelPage||resultPage);
+    $('#save').textContent=modelPage?'Save model':'Save project';
+    if (!modelPage) studio.leave();
+    if (resultPage) {
+      if (!active) { selectTab('series'); stage(true); $('#analysis').open=false; }
+      await openSeries(key,id,name,token);
+      if (token!==epoch) return;
+      saveName();
+    } else {
+      active?.destroy();
+      active=null;
+      stopAnalysis();
+      $('#project').textContent='';
+      document.title=routeName[0].toUpperCase()+routeName.slice(1)+' · GLC';
+      if (modelPage) await studio.visit(routeName);
+      else {
+        $('#files-title').textContent=routeName==='series'?'Open a series':'Projects';
+        await recentProjects();
+      }
+    }
   } catch (error) {
     notice(error);
-    if (location.hash !== '#/') location.hash = '#/';
+    if (location.hash !== '#/files') location.hash = '#/files';
   }
 }
 
@@ -289,6 +352,10 @@ async function openFiles(files) {
   try {
     await schemas;
     show('#notice', false);
+    if (files.length===1 && files[0].name.endsWith('.model.json')) {
+      await studio.restore({modelSnapshot: JSON.parse(await files[0].text()), expansion:{kind:'high_temperature',order:6}});
+      return;
+    }
     if (files.some(f => /\.glcproj$/i.test(f.name))) {
       if (files.length !== 1) throw new Error('Open one project archive at a time.');
       const { project, records } = await unpack(files[0]);
@@ -304,7 +371,7 @@ async function openFiles(files) {
     }
     const entries = await Promise.all(results.map(async file =>
       resultRecord(await file.text(), await byName.get(file.name + '.sites.json')?.text())));
-    location.hash = await addResults(entries, !!store);
+    location.hash = await addResults(entries, !!store && !viewer.hidden);
   } catch (error) { notice(error); }
 }
 
@@ -319,37 +386,42 @@ window.addEventListener('drop', e => {
 });
 $('#save').onclick = async () => {
   try {
+    if (!$('#studio').hidden) { $('#save-model').click(); return; }
     const { project } = store;
     const records = await Promise.all(project.results.map(ref => getResult(openKey, ref.id)));
     download(project.name + '.glcproj', await pack(project, records));
   } catch (error) { notice(error); }
 };
-$('#remove').onclick = async () => {
+$('#remove').onclick = () => {
   const id = current.record.id;
   const results = store.project.results.filter(ref => ref.id !== id);
-  if (!confirm(results.length ? 'Delete this result?' : 'Delete this project and its only result?')) return;
-  try {
-    await flush();
-    const key = openKey;
-    const figures = store.project.figures.filter(f =>
-      !f.panels.some(panel => panel.traces.some(t => t.source?.result === id)));
-    const runs = store.project.runs.filter(run => run.result !== id);
-    await persist(key, results.length ? { ...store.project, results, figures, runs } : null, [], [id]);
-    openKey = null;
-    location.hash = results.length ? path(key, 'series', results[0].id) : '#/';
-  } catch (error) { notice(error); }
+  askDelete($('#remove'),results.length ? 'Delete result' : 'Delete project and result',async () => {
+    try {
+      await flush();
+      const key = openKey;
+      const figures = store.project.figures.filter(f =>
+        !f.panels.some(panel => panel.traces.some(t => t.source?.result === id)));
+      const runs = store.project.runs.filter(run => run.result !== id);
+      await persist(key, results.length ? { ...store.project, results, figures, runs } : null, [], [id]);
+      openKey = store = current = null;
+      $('#series-nav').href='#/series';
+      location.hash = results.length ? path(key, 'series', results[0].id) : '#/';
+    } catch (error) { notice(error); }
+  });
 };
-runWorkspace({
-  read, download,
-  currentRun() { return store?.project.runs.find(run => run.result === current?.record.id); },
+const studio = runWorkspace({
+  read, download, notice,
   open(key, id) { location.hash = path(key, 'series', id); },
   async save(reply, run) {
     await schemas;
     const entry = resultRecord(reply.text, reply.sitesText);
     entry.ref.name += ' · Order ' + run.expansion.order;
-    return addResults([entry], !!store, run);
+    return addResults([entry], false, run);
   }
 });
+$('#analysis').ontoggle=()=>{
+  if ($('#analysis').open && active) { stage(true); active.showTable(); }
+};
 window.addEventListener('hashchange', route);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(notice);
 route();

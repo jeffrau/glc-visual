@@ -21,14 +21,14 @@ result.save(Path("result.json"))
 
 export function seriesScript(name, spec) {
   const panel = spec.panels[0];
-  const traces = panel.traces.filter(t => !t.hidden).map(t => t.source);
+  const traces = panel.traces.filter(t => !t.hidden).map(t => ({...t.source, color:t.style.color}));
   return `# Save the original GLC result next to this script. Pass its filename on the command line.
 import json
 import sys
 import glc
 import matplotlib.pyplot as plt
 
-settings = ${pythonData({ name, traces, range: panel.x.range, variable: panel.x.variable,
+settings = ${pythonData({ name, traces, range: panel.x.range, yrange: panel.y.range, variable: panel.x.variable,
     xlabel: panel.x.label, ylabel: panel.y.label, legend: panel.legend.show, grid: spec.style.grid })}
 r = glc.Result.load(sys.argv[1])
 s = r.series(settings["name"])
@@ -39,10 +39,10 @@ fig, ax = plt.subplots(figsize=(${spec.size.width}, ${spec.size.height}), layout
 for trace in settings["traces"]:
     if trace["kind"] == "data":
         d = trace["data"]
-        ax.errorbar(d["x"], d["y"], xerr=d["dx"], yerr=d["dy"], fmt="o", label="Data")
+        ax.errorbar(d["x"], d["y"], xerr=d["dx"], yerr=d["dy"], fmt="o", color=trace["color"], label="Data")
     elif trace["kind"] == "partial-sum":
         n = trace["order"]
-        ax.plot(x, s.truncate(n).evaluate(v), label=f"n = {n}")
+        ax.plot(x, s.truncate(n).evaluate(v), color=trace["color"], label=f"$n = {n}$")
     elif trace["kind"] == "approximant":
         m, n = trace["m"], trace["n"]
         fit = (s.dlog_pade if trace["method"] == "dlog" else s.pade)(m, n)
@@ -56,8 +56,10 @@ for trace in settings["traces"]:
                 y.append(None if gap else fit.evaluate(t))
             except (ValueError, RuntimeError):
                 y.append(None)
-        ax.plot(x, y, label=f"[{m}/{n}]")
+        ax.plot(x, y, color=trace["color"], label=f"$[{m}/{n}]$")
 ax.set(xlim=(lo, hi), xlabel=settings["xlabel"], ylabel=settings["ylabel"])
+if settings["yrange"]:
+    ax.set_ylim(settings["yrange"])
 ax.grid(settings["grid"])
 if settings["legend"]:
     ax.legend()

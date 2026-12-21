@@ -1,3 +1,4 @@
+import { findShells } from '../src/model/geometry.js';
 import { runScript } from '../src/compute/scripts.js';
 import { lattices, latticeModel, displacement, shellLinks } from '../src/model/lattices.js';
 import assert from 'node:assert/strict';
@@ -15,6 +16,7 @@ test('the packaged Wasm solver passes the native bridge suite', async () => {
     const model = latticeModel(key);
     const reply = dispatch({op:'shells', model});
     assert.equal(reply.type, 'done', reply.error?.traceback);
+    assert.deepEqual(findShells(model, 3).map(s=>s.links),reply.value,key);
     const groups = shellLinks(key, reply.value);
     assert.equal(2*groups[0].length / model.sites.length, coordination[key], key);
     for (const [shell,bonds] of groups.entries()) {
