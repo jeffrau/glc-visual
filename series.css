@@ -126,6 +126,7 @@ small { font-size: var(--text-small); }
 #gestures, #inventory, #draft-status, #studio p { color: var(--muted); font-size: var(--text-small); }
 #model-strip { border-top: 1px solid var(--hairline); flex-wrap: wrap; min-height: 42px; padding-top: 9px; }
 #hamiltonian { font-size: var(--text-page); overflow: auto; }
+#hamiltonian, .math-line { overflow-x: auto; overflow-y: hidden; padding-block: 4px; }
 #hamiltonian button { margin-inline: 8px; }
 input[type=checkbox] { accent-color: var(--dark); vertical-align: -2px; margin: 0 3px 0 0; }
 select,button,input { padding: 4px 8px; }

@@ -1,7 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { editable, findShells, matrixOf, reverseBond, template, validateCell } from '../src/model/geometry.js';
+import { scalar } from '../src/ui/math.js';
 import { example } from '../tools/node-runtime.mjs';
+
+test('roundoff in a cell angle does not produce an unreduced fraction', () => {
+  assert.equal(scalar(Math.acos(.5)*180/Math.PI),'60');
+  assert.equal(scalar(.5),'\\tfrac{1}{2}');
+  assert.notEqual(scalar(1e-13),'0');
+});
 
 test('an oblique cell can have its nearest neighbours many translations away', () => {
   const model=template('square');

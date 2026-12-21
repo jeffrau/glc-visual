@@ -16,6 +16,7 @@ export const decimal = v => String(Number(v.toPrecision(6))).replace(/e\+?(-?\d+
 export function scalar(v) {
   if (Number.isInteger(v) && Math.abs(v)<1e15) return String(v);
   if (Math.abs(v)<1e-6 || Math.abs(v)>1e9) return decimal(v);
+  if (Math.abs(v-Math.round(v))<1e-11) return String(Math.round(v));
   for (const n of [2,3,5,6,7,8,10,11,12,13]) {
     if (Math.abs(v-Math.sqrt(n))<1e-12) return '\\sqrt{'+n+'}';
   }
