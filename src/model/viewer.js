@@ -28,7 +28,7 @@ function patch(model, radius, shells, preview, selected) {
   for (const shift of translations) for (const [index,site] of sites.entries()) {
     const home = !shift.some(Boolean);
     nodes.set(nodeId(site.id,shift), {site,shift,home, point:pos(site,shift),
-      color:palette[index%palette.length], radius:scale*(home ? 1.16 : 1)});
+      color:palette[index%palette.length], radius:scale});
   }
   function endpoint(id,shift) {
     const key = nodeId(id,shift);
