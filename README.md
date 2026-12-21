@@ -1,5 +1,7 @@
 # GLC Visual
 
+**NO CI OR GITHUB ACTIONS. Run all builds and tests locally. Keep the website at the root of `main`.**
+
 A static browser interface for [General Linked Cluster](https://github.com/jeffrau/glc). The Series workspace opens saved GLC results directly. Run and Padé use the real Python package in a Web Worker with Pyodide. No account, server-side computation or analytics are involved.
 
 ## Workspaces
@@ -58,7 +60,5 @@ npm run build
 ```
 
 With a matching native GLC installed, run `PYTHONPATH=py python -m pytest -q py/tests` and `PYTHONPATH=py python tools/native-benchmark.py`. For additional upstream tests set `GLC_REPO` to a clone containing the pinned revision and run `node tools/upstream.mjs`. That check downloads pytest into the Pyodide package cache.
-
-The workflow rebuilds the pinned wheel and tests it before uploading the site artifact. To publish, configure GitHub Pages to use GitHub Actions, then run **Build and test** manually on main. The optional repository variable `PUBLISH_PAGES=true` also enables deployment on pushes to main.
 
 [Build and timings](docs/WHEEL.md) · [Worker protocol](docs/PROTOCOL.md) · [Source differences](docs/DEVIATIONS.md) · [Vista credits](VISTA-SYNC.md) · [MIT license](LICENSE)
