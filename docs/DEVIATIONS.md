@@ -5,3 +5,4 @@
 - Standard `Series.coefficients_decimal` raises when original quad tokens are unavailable. The bridge then sends round-trip Python float representations. The app preserves original result text separately.
 - The native 8 GiB default workspace size in `include/glc/clusters.hpp` wraps to zero on wasm32. The bridge passes 1 GiB each for the local and support workspace limits. This is a per-workspace bound. The upstream NLCE sequence tests need the same public limit arguments. Without these limits five tests stop at the order budget check.
 - Playwright on Linux covers WebKit. Verification in Apple's Safari is still needed.
+- MathJax 4 can split inline math into several SVGs at relation signs. The figure engine requests display mode so every label, including `n = 9`, produces a single complete outline group.

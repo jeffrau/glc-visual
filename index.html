@@ -60,12 +60,14 @@
         </div>
       </div>
       <div id="graph">
-        <div class="chart"></div><div id="legend"></div>
+        <div class="chart" aria-label="Plot. Use plus and minus to zoom, arrow keys to pan and Home to reset."></div><div id="legend"></div><output id="values" hidden></output>
         <div class="range">
           <label>Variable <select id="variable"></select></label>
           <label>From <input type="number" id="from" step="any"></label>
           <label>To <input type="number" id="to" step="any"></label>
           <button id="reset">Reset</button>
+          <label><input type="checkbox" id="evaluate"> Evaluate</label>
+          <label id="at" hidden>At <input type="number" id="point" step="any"></label>
         </div>
       </div>
       <div id="numbers" hidden>
@@ -79,6 +81,7 @@
       <div class="side-tabs">
         <div class="side-pages switch" role="tablist" aria-label="Result views">
           <button role="tab" id="series" aria-controls="browse" class="active">Series</button>
+          <button role="tab" id="figure" aria-controls="format">Figure</button>
           <button role="tab" id="diagnostics" aria-controls="metadata">Diagnostics</button>
         </div>
       </div>
@@ -99,6 +102,42 @@
           <label>Name <input type="text" id="rename" maxlength="160"></label>
           <div class="buttons"><button id="undo">Undo</button><button id="redo">Redo</button></div>
           <p id="saved" role="status"></p>
+        </details>
+      </div>
+      <div id="format" role="tabpanel" hidden>
+        <details class="side-section" open><summary>Page Layout</summary>
+          <label>Size <select id="preset">
+            <option value="journal-single">Single column</option>
+            <option value="journal-double">Double column</option>
+            <option value="slide">Slide</option><option value="screen">Screen</option>
+          </select></label>
+          <p id="dimensions"></p>
+          <div class="buttons">
+            <label><input type="checkbox" id="grid"> Grid</label>
+            <label><input type="checkbox" id="key"> Legend</label>
+            <select id="corner" aria-label="Legend position"><option value="left">Left</option><option value="right">Right</option></select>
+          </div>
+        </details>
+        <details class="side-section" open><summary>Labels</summary>
+          <label>Horizontal axis <input type="text" id="x" maxlength="160" spellcheck="false"></label>
+          <label>Vertical axis <input type="text" id="y" maxlength="160" spellcheck="false"></label>
+          <label>Annotation <input type="text" id="note" maxlength="160" spellcheck="false" placeholder="Optional"></label>
+          <p>Enclose LaTeX in dollar signs, as in $T/J$. Press Enter to apply.</p>
+        </details>
+        <details class="side-section" id="compare"><summary>Compare with Data</summary>
+          <p>Choose a CSV file with x, y and optional uncertainties. Use a third column for Δy or four columns for x, y, Δx, Δy. Match the current axis units.</p>
+          <input type="file" accept=".csv,.tsv,.txt" aria-label="Comparison data" id="points">
+          <p id="point-summary"></p><button id="clear-data" hidden>Remove Data</button>
+        </details>
+        <details class="side-section" open><summary>Export Figure</summary>
+          <div class="buttons">
+            <button id="save-SVG">SVG</button><button id="save-PDF">PDF</button>
+            <button id="save-PNG">PNG</button><button id="save-TIFF">TIFF</button>
+            <select id="dpi" aria-label="Raster resolution"><option value="300">300 dpi</option><option value="600">600 dpi</option></select>
+          </div>
+        </details>
+        <details class="side-section"><summary>Plot Controls</summary>
+          <p>Drag across an interval to zoom. Shift-drag to pan. Double-click the plot to reset or an axis title to edit it. With the plot focused, use + and − to zoom, the arrow keys to pan and Home to reset.</p>
         </details>
       </div>
       <div id="metadata" role="tabpanel" hidden></div>

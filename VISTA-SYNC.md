@@ -8,3 +8,6 @@ All imports below are from [Vista at 03b1f18](https://github.com/jeffrau/vista/t
 | `katex-stix.css` | Provenance comment only. |
 | `src/ui/panes.js`, `src/ui/sheet.js` | Provenance comments only. Covered by the browser tests. |
 | `sw.js` | Scope the network-first cache to this project and its CDN dependencies. |
+| `src/viewer/pdf.js` | Keep extra precision in small glyph transforms. Add creator and creation date. |
+| `src/viewer/tiff.js` | Provenance comment only. |
+| `tests/pdf.test.js` → `tests/pdf.test.mjs` | Kept the PDF and TIFF tests. Removed the independent lattice renderer test and import. |

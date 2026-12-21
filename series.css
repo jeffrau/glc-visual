@@ -55,13 +55,13 @@ small { font-size: var(--text-small); }
 #numbers td { padding: 8px; font-variant-numeric: tabular-nums; }
 .copy { margin-top: 14px; }
 #graph { display: flex; flex: 1; flex-direction: column; }
-.chart { display: grid; align-items: center; flex: 1; min-height: 220px; }
-.chart svg { display: block; width: 100%; max-height: 65vh; }
+.chart { position: relative; touch-action: none; user-select: none; display: grid; align-items: center; flex: 1; min-height: 220px; }
+.chart svg { display: block; width: 100%; height: auto; max-height: 65vh; }
 #legend, .range { justify-content: center; }
 #legend button { display: flex; gap: 6px; align-items: center; border: 0; }
 #legend button[aria-pressed=false] { opacity: .5; text-decoration: line-through; }
 .range { padding-top: 12px; margin-top: 10px; border-top: 1px solid var(--hairline); }
-.range input { width: 6em; }
+.range input[type=number] { width: 6em; }
 .sheet-grip { display: none; }
 @media(max-width: 760px) {
   #examples { grid-template-columns: 1fr; }
@@ -78,8 +78,22 @@ small { font-size: var(--text-small); }
   .side-tabs { touch-action: none; padding: 6px 0; }
   .sheet-grip { display: block; width: 36px; height: 4px; border-radius: var(--radius); background: var(--rule); margin: 0 auto 6px; }
   .side-width { display: none; }
-  .range input { width: 4.8em; }
+  .range input[type=number] { width: 4.8em; }
   #numbers td, #numbers th { font-size: var(--text-small); padding: 6px 2px; overflow-wrap: anywhere; }
   #list span { display: none; }
   #title { font-size: var(--text-title); }
 }
+
+.chart [data-label] { cursor: text; }
+.viewer-tip, .zoom-box { pointer-events: none; position: absolute; }
+.viewer-tip { bottom: 0; left: 0; right: 0; text-align: center; font-size: var(--text-small); background: var(--paper); font-variant-numeric: tabular-nums; }
+.zoom-box { inset-block: 0; background: var(--chosen); opacity: .5; border-inline: 1px solid var(--rule); }
+#format label { display: block; margin: 4px 0; font-size: var(--text-small); }
+#format input[type=text] { width: 100%; display: block; margin-top: 4px; }
+#format p { color: var(--muted); margin: 6px 0; font-size: var(--text-small); }
+#format .buttons { gap: 6px; }
+
+.chart .marker { position: absolute; background: transparent; border: 0; width: 18px; padding: 0; margin-left: -9px; cursor: ew-resize; touch-action: none; }
+.marker::before { content: ""; position: absolute; top: 0; bottom: 0; border-left: 1px dashed var(--ink); left: 50%; }
+.marker::after { content: ""; position: absolute; left: 4px; top: -5px; width: 10px; height: 10px; border-radius: 50%; background: var(--ink); }
+#values { text-align: center; font-size: var(--text-small); margin-top: 4px; font-variant-numeric: tabular-nums; }

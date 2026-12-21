@@ -1,104 +1,166 @@
-import { evaluate, numeric, ticks } from './evaluate.js';
-
-function svg(tag, attrs, label) {
-  const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
-  for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
-  if (label != null) node.textContent = label;
-  return node;
-}
+import { readPoints, validPoints } from './data.js';
+import { evaluate, numeric } from './evaluate.js';
+import { createFigure } from '../figure/figure.js';
+import { presets } from '../figure/layout.js';
 
 export const symbol = v => v === 'beta' ? 'β' : v === 'lambda' ? 'λ' : v;
 const colors = ['#111111', '#1f62c9', '#c62828', '#009e73'];
-const dashes = ['none', '8 4', '2 3', '8 3 2 3'];
+const dashes = ['none', '5 2', '1 1.8', '5 1.8 1 1.8'];
+const defaultX = v => v === 'T' ? '$T = 1/\\beta$' : v === 'beta' ? '$\\beta$' : '$\\lambda$';
+const defaultRange = v => v === 'T' ? [1, 4] : [0, 1];
+const valid = (r, v) => Array.isArray(r) && r.length === 2 && r.every(Number.isFinite) &&
+  Number.isFinite(r[1] - r[0]) && r[1] > r[0] && (v !== 'T' || r[0] > 0);
+const label = (value, fallback) => typeof value === 'string' ? value.slice(0, 160) : fallback;
+const $ = id => document.getElementById(id);
 
-export function preview(series, { chart, legend, variable, from, to, title }) {
-  let hidden = new Set();
+export function preview(series, { title, result, name, store, download, notice, edit }) {
+  const chart = document.querySelector('.chart');
+  const id = 'series-' + JSON.stringify([result, name]);
+  const saved = store.project.figures.find(f => f.id === id);
+  const panel = saved?.panels[0];
+  const imported = panel?.traces?.find(t => t.kind === 'points' && t.source?.kind === 'data')?.source;
+  let points = validPoints(imported?.data) ? imported.data : null;
+  let units = imported?.variable;
+  async function loadData(e) {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const data = readPoints(await file.text());
+      if (e.target.onchange !== loadData) return;
+      points = data;
+      units = variable();
+      draw();
+    } catch (error) { notice(error); }
+  }
+  $('points').onchange = loadData;
+  $('clear-data').onclick = () => { points = null; draw(); };
   const c = series.coefficients.map(numeric);
   const orders = Array.from({ length: Math.min(4, c.length) }, (_, i) => c.length - i - 1);
+  const axes = [new Option(symbol(series.variable), series.variable)];
+  if (series.variable === 'beta') axes.push(new Option('T = 1/β', 'T'));
+  $('variable').replaceChildren(...axes);
+  $('variable').disabled = axes.length === 1;
+  if (axes.some(axis => axis.value === panel?.x?.variable)) $('variable').value = panel.x.variable;
+  const variable = () => $('variable').value;
+  $('preset').value = Object.hasOwn(presets, saved?.preset) ? saved.preset : 'journal-single';
+  $('grid').checked = !!saved?.style?.grid;
+  $('key').checked = panel?.legend?.show !== false;
+  $('corner').value = panel?.legend?.at?.[0] > .5 ? 'right' : 'left';
+  $('x').value = label(panel?.x?.label, defaultX(variable()));
+  const unit = title === 'Heat Capacity' ? 'C' : title === 'Entropy' ? 'S' : '';
+  $('y').value = label(panel?.y?.label, unit ? '$' + unit + '/k_{\\mathrm B}$' : title.replaceAll('$', ''));
+  $('note').value = label(panel?.annotations?.[0]?.text, '');
+  $('dpi').value = saved?.dpi === 600 ? '600' : '300';
+  let range = valid(panel?.x?.range, variable()) ? panel.x.range : defaultRange(variable());
+  let figure;
+  let at = panel?.markers?.[0]?.value;
+  $('evaluate').checked = Number.isFinite(at);
+  function marker(value, commit) {
+    at = Number.isFinite(value) && value >= range[0] && value <= range[1] ? value : range[0] + (range[1] - range[0]) / 2;
+    $('point').value = at;
+    const on = $('evaluate').checked;
+    $('at').hidden = $('values').hidden = !on;
+    figure.setMarker(on ? at : null);
+    const t = variable() === 'T' ? 1 / at : at;
+    $('values').textContent = orders.filter(n => !hidden.has(n)).map(n =>
+      'Order ' + n + ' = ' + evaluate(c,t,n).toPrecision(8)).join('   ·   ');
+    if (commit) draw();
+  }
+  $('evaluate').onchange = () => marker(at, true);
+  $('point').onchange = () => marker($('point').valueAsNumber, true);
+  const hidden = new Set(orders.filter(n => panel?.traces?.find?.(t => t?.source?.order === n)?.hidden));
+  if (hidden.size === orders.length) hidden.clear();
   const buttons = orders.map((order, i) => {
     const button = document.createElement('button');
-    button.setAttribute('aria-pressed', 'true');
-    const line = svg('svg', { width: 27, height: 8, 'aria-hidden': true });
-    line.append(svg('line', { x1: 0, x2: 27, y1: 4, y2: 4, stroke: colors[i],
-      'stroke-width': 2, 'stroke-dasharray': dashes[i] }));
-    button.append(line, 'Order ' + order);
+    const ns = 'http://www.w3.org/2000/svg';
+    const icon = document.createElementNS(ns, 'svg'), line = document.createElementNS(ns, 'path');
+    icon.setAttribute('width', 27);
+    icon.setAttribute('height', 8);
+    line.setAttribute('d', 'M0 4h27');
+    line.setAttribute('stroke', colors[i]);
+    line.setAttribute('stroke-width', 2);
+    line.setAttribute('stroke-dasharray', dashes[i]);
+    icon.append(line);
+    button.append(icon, 'Order ' + order);
     button.onclick = () => {
-      if (hidden.has(i)) hidden.delete(i);
-      else if (hidden.size < orders.length - 1) hidden.add(i);
-      button.setAttribute('aria-pressed', String(!hidden.has(i)));
+      if (!hidden.delete(order) && hidden.size < orders.length - 1) hidden.add(order);
       draw();
     };
     return button;
   });
-  legend.replaceChildren(...buttons);
-  const axes = [new Option(symbol(series.variable), series.variable)];
-  if (series.variable === 'beta') axes.push(new Option('T = 1/β', 'T'));
-  variable.replaceChildren(...axes);
-  variable.disabled = axes.length === 1;
+  $('legend').replaceChildren(...buttons);
 
-  function draw() {
-    const a = from.valueAsNumber, b = to.valueAsNumber;
-    const inverse = variable.value === 'T';
-    if (!(a < b) || !Number.isFinite(b - a) || (inverse && a <= 0)) {
-      chart.textContent = 'Choose an increasing interval. Temperature must be positive.';
-      return;
-    }
-    let low = Infinity, high = -Infinity;
-    const samples = orders.map((order, i) => {
-      if (hidden.has(i)) return [];
-      return Array.from({ length: 401 }, (_, j) => {
-        const x = a + (b - a) * (j / 400);
-        const y = evaluate(c, inverse ? 1 / x : x, order);
-        low = Math.min(low, y);
-        high = Math.max(high, y);
-        return y;
-      });
-    });
-    if (!Number.isFinite(high - low)) {
-      chart.textContent = 'Values exceed the plotting range. Try a smaller interval.';
-      return;
-    }
-    const margin = (high - low || Math.abs(high) || 1) * .07;
-    low -= margin;
-    high += margin;
-    const x = v => 102 + 554 * (v - a) / (b - a);
-    const y = v => 384 - 350 * (v - low) / (high - low);
-    const root = svg('svg', { viewBox: '0 0 692 455', role: 'img',
-      'aria-label': title + ' partial sums against ' + symbol(variable.value), 'font-size': 17 });
-    const grid = d => root.append(svg('path', { d, stroke: 'var(--hairline)' }));
-    for (const value of ticks(a, b, 6)) {
-      grid(`M${x(value)} 34v350`);
-      root.append(svg('text', { x: x(value), y: 407, 'text-anchor': 'middle' }, value));
-    }
-    for (const value of ticks(low, high)) {
-      grid(`M102 ${y(value)}h554`);
-      root.append(svg('text', { x: 92, y: y(value) + 5, 'text-anchor': 'end' }, +value.toPrecision(6)));
-    }
-    root.append(svg('text', { x: 379, y: 441, 'text-anchor': 'middle', 'font-style': 'italic',
-      'font-size': 21 }, inverse ? 'T = 1/β' : symbol(series.variable)));
-    const unit = title === 'Heat Capacity' ? 'C' : title === 'Entropy' ? 'S' : '';
-    const label = svg('text', { x: 102, y: 21 }, unit ? unit + ' / k' : title);
-    if (unit) label.append(svg('tspan', { dy: 4, 'font-size': 12 }, 'B'));
-    root.append(label);
-    for (let i = samples.length - 1; i >= 0; i--) {
-      if (hidden.has(i)) continue;
-      const d = samples[i].map((v, j) => (j === 0 ? 'M' : 'L') +
-        (102 + 554 * j / 400).toFixed(2) + ' ' + y(v).toFixed(2)).join('');
-      root.append(svg('path', { d, stroke: colors[i], 'stroke-dasharray': dashes[i],
-        'stroke-width': 2, fill: 'none' }));
-    }
-    root.append(svg('rect', { x: 102, y: 34, width: 554, height: 350, fill: 'none', stroke: colors[0] }));
-    chart.replaceChildren(root);
+  function resolve({ order, variable }, [a, b]) {
+    const x = Array.from({ length: 401 }, (_, j) => a + (b - a) * (j / 400));
+    return { x, y: x.map(t => evaluate(c, variable === 'T' ? 1 / t : t, order)) };
   }
-  function reset() {
-    hidden = new Set();
-    buttons.forEach(b => b.setAttribute('aria-pressed', 'true'));
-    from.value = variable.value === 'T' ? 1 : 0;
-    to.value = variable.value === 'T' ? 4 : 1;
+
+  function change(next, field) {
+    if (field) { edit(field); return; }
+    next ??= defaultRange(variable());
+    if (!valid(next, variable())) {
+      notice(new Error('Use an increasing interval. Temperature must be positive.'));
+      return;
+    }
+    range = next;
     draw();
   }
-  variable.onchange = reset;
-  from.onchange = to.onchange = draw;
-  reset();
-  return reset;
+  function draw() {
+    $('from').value = range[0];
+    $('to').value = range[1];
+    const preset = $('preset').value;
+    const [width, height, fontSize] = presets[preset];
+    $('dimensions').textContent = width + ' × ' + height + ' in · ' + fontSize + ' pt';
+    if (!Number.isFinite(at) || at < range[0] || at > range[1]) at = range[0] + (range[1] - range[0]) / 2;
+    const spec = {
+      schema: 1, id, name: title, preset, dpi: Number($('dpi').value),
+      size: { width, height, unit: 'in' }, style: { fontSize, grid: $('grid').checked },
+      panels: [{
+        id: 'a', x: { range, variable: variable(), label: $('x').value }, y: { range: null, label: $('y').value },
+        markers: $('evaluate').checked ? [{id: 'x0', axis: 'x', value: at}] : [],
+        legend: { show: $('key').checked, at: [$('corner').value === 'right' ? .68 : .055, .09] },
+        annotations: $('note').value.trim() ? [{ text: $('note').value, at: [.5, .09] }] : [],
+        traces: orders.map((order, i) => ({
+          id: String(order), kind: 'line', hidden: hidden.has(order),
+          source: { kind: 'partial-sum', result, series: name, variable: variable(), order },
+          label: '$n = ' + order + '$', style: { color: colors[i], width: .95, dash: dashes[i] }
+        }))
+      }]
+    };
+    $('clear-data').hidden = !points;
+    $('point-summary').textContent = '';
+    if (points) {
+      const visible = units === variable();
+      $('point-summary').textContent = points.x.length + ' points in ' + symbol(units) +
+        (visible ? '' : ' · hidden on this axis');
+      spec.panels[0].traces.push({ id: 'data', kind: 'points', hidden: !visible, label: 'Data',
+        source: { kind: 'data', variable: units, data: points }, style: {color: '#111111', width: .75, dash: 'none'} });
+    }
+    buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(!hidden.has(orders[i]))));
+    if (figure) {
+      figure.update(spec);
+      store.apply({ figures: [...store.project.figures.filter(f => f.id !== id), spec] });
+    } else figure = createFigure(chart, spec, { resolve, onChange: change, onError: notice, onMarker: marker });
+    marker(at, false);
+  }
+  for (const key of ['x','y','note']) $(key).onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
+  $('variable').onchange = () => { $('x').value = defaultX(variable()); change(); };
+  $('from').onchange = $('to').onchange = () => change([$('from').valueAsNumber, $('to').valueAsNumber]);
+  $('reset').onclick = () => change();
+  for (const key of ['preset','grid','key','corner','x','y','note','dpi']) $(key).onchange = draw;
+  for (const format of ['SVG','PDF','PNG','TIFF']) {
+    const button = $('save-' + format);
+    button.onclick = async () => {
+      button.disabled = true;
+      try {
+        const data = await figure['to' + format]({ dpi: +$('dpi').value });
+        download(name + '.' + format.toLowerCase(), format === 'SVG'
+          ? new Blob([data], { type: 'image/svg+xml' }) : data);
+      } catch (error) { notice(error); }
+      finally { button.disabled = false; }
+    };
+  }
+  draw();
+  return figure;
 }

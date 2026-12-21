@@ -15,7 +15,7 @@ const path = (...parts) => '#/p/' + parts.map(encodeURIComponent).join('/');
 const seriesPath = (key, id, series) => path(key, 'series', id, series);
 const examples = ['square', 'planar', 'dimer'];
 let openKey, store, current, sheet, epoch = 0;
-let timer, pendingSave;
+let pendingSave, active, selected;
 const viewer = $('.viewer');
 sideHandle(viewer);
 for (const [i, svg] of [...document.querySelectorAll('.start-card svg')].entries()) drawLattice(svg, examples[i]);
@@ -43,37 +43,30 @@ function saveName() {
   $('#undo').disabled = !store.canUndo;
   $('#redo').disabled = !store.canRedo;
 }
-async function flush() {
-  clearTimeout(timer);
-  if (!pendingSave) return;
-  const { key, project } = pendingSave;
-  pendingSave = null;
-  try {
-    await persist(key, project);
-    if (key === openKey && !pendingSave) $('#saved').textContent = 'Saved on this device';
-  } catch (error) {
-    $('#saved').textContent = 'Save failed';
-    notice(error);
-  }
-}
+// IndexedDB orders write transactions. Start each edit immediately, including
+// when the next action is a history traversal followed by a reload.
+const flush = () => pendingSave;
 function schedule(project) {
   saveName();
   $('#saved').textContent = 'Saving…';
-  pendingSave = { key: openKey, project };
-  clearTimeout(timer);
-  timer = setTimeout(flush, 500);
+  const save = persist(openKey, project).then(() => {
+    if (save === pendingSave) $('#saved').textContent = 'Saved on this device';
+  }).catch(error => {
+    $('#saved').textContent = 'Save failed';
+    notice(error);
+  });
+  pendingSave = save;
 }
-window.addEventListener('pagehide', flush);
-document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
 $('#rename').onchange = e => {
   const name = e.target.value.trim();
   if (name && name !== store.project.name) store.apply({ name });
   else saveName();
 };
-$('#undo').onclick = () => store.undo();
-$('#redo').onclick = () => store.redo();
+$('#undo').onclick = () => { store.undo(); renderSeries(selected); };
+$('#redo').onclick = () => { store.redo(); renderSeries(selected); };
 
 function selectTab(tab) {
+  if (tab === 'figure') stage(true);
   for (const button of document.querySelectorAll('[role=tab]')) {
     const on = button.id === tab;
     button.classList.toggle('active', on);
@@ -144,8 +137,18 @@ function renderSeries(name) {
     v.includes('/') ? "Fraction('" + v + "')" : v).join(', ') + ']');
   $('#tex').onclick = () => copy(['\\begin{tabular}{rr}', '$n$ & $a_n$ \\\\',
     ...series.tokens.map((v, i) => i + ' & $' + v + '$ \\\\'), '\\end{tabular}'].join('\n'));
-  $('#reset').onclick = preview(series, { title, chart: $('.chart'), legend: $('#legend'),
-    from: $('#from'), to: $('#to'), variable: $('#variable') });
+  selected = name;
+  active?.destroy();
+  active = preview(series, { title, name, result: record.id, store, download, notice,
+    edit(field) {
+      selectTab('figure');
+      if (sheet.state === 'peek') sheet.set('half');
+      const input = document.getElementById(field);
+      input.closest('details').open = true;
+      input.select();
+      input.focus();
+    }
+  });
 }
 
 function renderResult() {
@@ -260,7 +263,8 @@ async function route() {
     } else {
       document.body.classList.remove('viewing');
       document.title = 'GLC · General Linked Cluster';
-      openKey = store = current = null;
+      active?.destroy();
+      active = openKey = store = current = null;
       viewer.hidden = true;
       show('#start', true);
       $('#project').textContent = '';
@@ -322,7 +326,9 @@ $('#remove').onclick = async () => {
   try {
     await flush();
     const key = openKey;
-    await persist(key, results.length ? { ...store.project, results } : null, [], [id]);
+    const figures = store.project.figures.filter(f =>
+      !f.panels.some(panel => panel.traces.some(t => t.source?.result === id)));
+    await persist(key, results.length ? { ...store.project, results, figures } : null, [], [id]);
     openKey = null;
     location.hash = results.length ? path(key, 'series', results[0].id) : '#/';
   } catch (error) { notice(error); }

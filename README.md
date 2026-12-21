@@ -6,11 +6,13 @@ A static browser interface for [General Linked Cluster](https://github.com/jeffr
 
 Original files and recent projects stay in IndexedDB. Save exports a compressed `.glcproj` archive containing the project and every result. Reopening an archive creates an independent local copy. Clearing site data removes browser-local copies.
 
+**Make a figure.** Drag to zoom, Shift-drag to pan and double-click to reset. Enable Evaluate to move a marker across the curves. In the Figure tab, Compare with Data accepts numeric CSV files with columns x,y, optional Δy or both Δx and Δy. Data hide automatically when you change the horizontal variable. The Figure tab sets the page size, legend, grid and labels. Use dollar signs around math. SVG and PDF embed STIX 2 glyphs as paths. PNG and TIFF support 300 and 600 dpi. Changes are stored separately for each series in the project.
+
 **Browser benchmark.** Check the square Heisenberg antiferromagnet, classical planar ferromagnet and alternating chain, exercise a solver limit, and time orders 6, 8 and 9. Downloadable results are the original files written by `glc.Result.save`. Keep the chain's site map beside its result.
 
 ## Local development
 
-Use Linux, Python 3.14 in a virtual environment, Node.js 22 or newer, a C++20 compiler, Git, Ninja, CMake, Eigen, Boost and nlohmann/json. On Ubuntu 24.04 the header packages are `libeigen3-dev libboost-dev nlohmann-json3-dev`.
+Use Linux, Python 3.14 in a virtual environment, Node.js 22 or newer, a C++20 compiler, Git, Ninja, CMake, Eigen, Boost and nlohmann/json. On Ubuntu 24.04 the header packages are `libeigen3-dev libboost-dev nlohmann-json3-dev`. The figure tests use `pdftoppm` from `poppler-utils`.
 
 ```sh
 python -m venv .venv

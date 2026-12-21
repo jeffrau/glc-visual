@@ -61,7 +61,7 @@ export function createStore(initial, save) {
     get project() { return project; },
     get canUndo() { return past.length > 0; },
     get canRedo() { return future.length > 0; },
-    apply(patch) { change(patch, past); future.length = 0; },
+    apply(patch) { future.length = 0; change(patch, past); },
     undo() { if (past.length) change(past.pop(), future); },
     redo() { if (future.length) change(future.pop(), past); }
   };
