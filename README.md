@@ -21,7 +21,7 @@ The first draft is a honeycomb antiferromagnet. **New** starts a blank unit cell
 - **Exchanges** edits a single translated bond, a shell or an orbit. Enter scalar, component or full tensor values. In an unconstrained model, use **Shared parameters** to add an energy times a coefficient matrix to several exchanges. **Use current values** replaces a formula with its evaluated tensor.
 - **Reference** selects the thermal trace, Ising axes or a high-field expansion. For high field, use the physical onsite terms or independent spin-space reference fields. Choosing **None** leaves stored directions available for later editing and omits them from thermal requests.
 
-Select spheres and bonds to edit them. Drag a planar view to pan, or drag a spatial view to rotate and Shift-drag to pan. Use the wheel or pinch to zoom. The desktop divider resizes the editor. On narrow screens tap a tab or drag the handle to resize the sheet.
+Select spheres and bonds to edit them. Drag to rotate any model, including chains and layers. Shift-drag or middle-drag to pan. Choose **c** for a face-on view of a standard layer, or the cube to restore the default angle. Use the wheel or pinch to zoom. The desktop divider resizes the editor. On narrow screens tap a tab or drag the handle to resize the sheet.
 
 ## Calculation
 

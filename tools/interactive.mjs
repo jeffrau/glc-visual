@@ -1,5 +1,6 @@
 // Local end-to-end tests of Studio's model editor, undo, files and history.
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {chromium,firefox,webkit} from 'playwright';
 import {serve} from './serve.mjs';
@@ -20,6 +21,21 @@ async function exercise(browser,name) {
     const input=page.locator('[data-set="'+key+'"]').first();
     await input.fill(value);await input.press('Enter');
   };
+  // The camera axes in the lower left rotate with the model and stay fixed during a pan.
+  const axes=()=>page.locator('#annotations').evaluate(async overlay=>{
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    const corner=document.createElement('canvas');
+    corner.width=corner.height=100;
+    const size=100*devicePixelRatio;
+    corner.getContext('2d').drawImage(overlay,0,overlay.height-size,size,size,0,0,100,100);
+    return corner.toDataURL();
+  }).then(data=>createHash('sha256').update(data).digest('hex'));
+  const drag=async()=>{
+    const bounds=await page.locator('#lattice').boundingBox();
+    const x=bounds.x+bounds.width/2,y=bounds.y+bounds.height/2;
+    await page.mouse.move(x,y);await page.mouse.down();
+    await page.mouse.move(x+80,y-65,{steps:6});await page.mouse.up();
+  };
   const download=async selector=>{
     const [saved]=await Promise.all([page.waitForEvent('download'),click(selector)]);
     return {name:saved.suggestedFilename(),buffer:await readFile(await saved.path()),mimeType:'application/octet-stream'};
@@ -28,8 +44,22 @@ async function exercise(browser,name) {
   try {
     await open();
     assert.equal(await page.locator('dialog[open]').count(),0);
+    const initial=await axes();
+    await click('[data-axis="2"]');
+    const faceOn=await axes();
+    assert.notEqual(faceOn,initial,'a layer should start tilted');
+    await drag();
+    const tilted=await axes();
+    assert.notEqual(tilted,faceOn,'a layer must rotate without modifier keys');
+    await page.keyboard.down('Shift');await drag();await page.keyboard.up('Shift');
+    assert.equal(await axes(),tilted,'Shift-drag must preserve the camera angle');
+    await enter('sites.0.field.2','2');
+    assert.equal(await axes(),tilted,'adding a field must preserve the camera angle');
+    await action('resetField');
+    assert.equal(await axes(),tilted,'removing a field must preserve the camera angle');
     await action('tab:sites');await enter('spin','5/2');
     assert.equal((await get()).model.spin,2.5);
+    assert.equal((await get()).model.cell.dimension,2);
     await action('scope:one');await enter('spin','1/2');
     assert.equal((await get()).model.sites[0].spin,.5);
     await action('physics:classical');
@@ -39,8 +69,10 @@ async function exercise(browser,name) {
     assert.ok(!(await get()).model.classical);
     await action('scope:all');
     await action('reference:ising');await action('reverseSite:0');
+    assert.equal(await axes(),tilted,'showing spins must preserve the camera angle');
     assert.equal((await get()).model.sites[0].order[2],-1);
     await action('reference:high_temperature');
+    assert.equal(await axes(),tilted,'hiding spins must preserve the camera angle');
     await action('tab:exchanges');await action('addGroup');await action('commitGroup');
     assert.equal((await get()).model.groups[1].links.length,6);
     await action('addParameter');await action('attach:0');await enter('parameters.0.value','1/3');
@@ -56,11 +88,9 @@ async function exercise(browser,name) {
     await click('#examples');await click('[data-example=yb]');
     await page.locator('[data-set=groupNumber]').waitFor();
     assert.equal(await page.locator('[data-set=groupNumber] option').count(),230);
-    const lattice=page.locator('#scene');
-    const start=await lattice.screenshot(),bounds=await lattice.boundingBox();
-    const x=bounds.x+bounds.width/2,y=bounds.y+bounds.height/2;
-    await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+80,y-65,{steps:6});await page.mouse.up();
-    assert.notDeepEqual(await lattice.screenshot(),start);
+    const spatial=await axes();
+    await drag();
+    assert.notEqual(await axes(),spatial);
     await action('constraint:free');assert.ok(!(await get()).model.symmetry);
     await action('constraint:sym');assert.equal((await get()).model.symmetry.number,227);
     const swim={version:3,plan:{kind:'path'},model:(await get()).model};

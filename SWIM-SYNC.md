@@ -6,7 +6,7 @@ The model workspace follows Swim Studio 0.6.0 at `f23e69c02f72357ad94f7660105fe4
 | --- | --- | --- |
 | `web/studio/index.html`, `style.css`, `fonts/` | Root HTML, `studio/style.css`, `studio/fonts/` | GLC header and workspaces, local fonts and additional rules in `studio/glc.css`, `calculation.css` and `results.css` |
 | `web/studio/js` | `studio/js` | Preserve filenames and classic script order. The model editing, symmetry, geometry, placement, constraints, notation and rendering modules remain recognizable. |
-| `app.js`, `sheet.js`, `context.js`, `viewer.js`, `units-ui.js` | Same names | GLC workspace routing, selections, flat view, reference and spin controls. `glc.js` and `couplings.js` contain GLC-specific behavior. |
+| `app.js`, `sheet.js`, `context.js`, `viewer.js`, `units-ui.js` | Same names | GLC workspace routing, selections, initial cell repeats, reference and spin controls. Camera orientation and drag controls follow Swim in every dimension. `glc.js` and `couplings.js` contain GLC-specific behavior. |
 | `symmetry.js`, `symmetry-ui.js`, `supercell.js`, `examples.js` | Same names | Preserve site spin metadata, remap momenta and supply GLC plans and examples. |
 | `web/studio/tests/symmetry.test.cjs` | `tests/symmetry.cjs` | Local bundle and GLC supercell and metadata tests |
 

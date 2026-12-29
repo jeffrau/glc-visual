@@ -84,8 +84,7 @@ function latticeView(canvas, onPick, onHover) {
     return [a,b*Math.sin(elevation)-z*Math.cos(elevation),b*Math.cos(elevation)+z*Math.sin(elevation)];
   };
   function orient(axis='default') {
-    if (axis==='flat'||axis==='default'&&options.planar) {yaw=0;elevation=Math.PI/2;}
-    else if (axis==='default') {
+    if (axis==='default') {
       yaw=model.cell.dimension===3 ? 0.59 : model.cell.dimension===1 ? -0.09 : -.68;
       elevation=model.cell.dimension===3 ? 0.48 : 0.665;
     } else {
@@ -105,7 +104,8 @@ function latticeView(canvas, onPick, onHover) {
   function update(m, sel={}, reset=false) {
     if (!model || reset) {
       // Show the surrounding plaquettes of small planar cells on first view.
-      options.repeat=options.planar&&m.sites.length>0&&m.sites.length<=3?1:0;
+      const small=m.cell.dimension<3 && m.sites.length>0 && m.sites.length<=3;
+      options.repeat=small && !options.spins && !m.sites.some(s=>s.field.some(Boolean)) ? 1 : 0;
       model=m;
       orient();
     }
@@ -332,7 +332,7 @@ function latticeView(canvas, onPick, onHover) {
     if (pointers.size>1) {
       const other=[...pointers.values()].find(v=>v!==p);
       zoomAt(other,norm(sub(other,p))/(norm(sub(other,prev))||1));
-    } else if (e.shiftKey || e.buttons!==1 || (options.planar && !e.altKey)) pan=add(pan,delta);
+    } else if (e.shiftKey || e.buttons!==1) pan=add(pan,delta);
     else {
       yaw+=delta[0]*.008;
       elevation=Math.max(-Math.PI/2,Math.min(Math.PI/2,elevation+delta[1]*.008));

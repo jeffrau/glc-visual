@@ -2,7 +2,7 @@
 // The Studio model, plan and view have distinct lifetimes. Only the expanded
 // physical model and the active plan are translated into GLC input.
 let calculation,resultsViewer,studioApi;
-let highlights={},flatMode=null;
+let highlights={};
 const defaultPlan=()=>studioApi.defaultPlan();
 const projectSnapshot=()=>({format:'glc-visual',version:1,model,plan,displayUnits:Units.snapshot()});
 const hasDirections=()=>plan.kind==='ising'||(plan.kind==='high_field'&&plan.customField);
@@ -121,14 +121,7 @@ function drawModel(m,selection,reset) {
     check.closest('label').hidden=!spins;
     view.options[name]=spins&&check.checked;
   }
-  const flat=m.cell.dimension<3&&!spins&&!m.sites.some(s=>s.field.some(Boolean));
-  view.options.planar=flat;
-  const switchMode=flatMode!==flat;
-  flatMode=flat;
-  $('gestures').textContent=flat?'Drag to pan · Scroll to zoom':'Drag to rotate · Shift-drag to pan · Scroll to zoom';
-  $('lattice').setAttribute('aria-label','Model. '+$('gestures').textContent+'. Select a site or exchange to edit.');
   view.update(m.spin_axes?{...m,sites:display_sites(m)}:m,selection,reset);
-  if(switchMode||reset) view.orient(flat?'flat':'default');
 }
 function redrawPreview() {
   if(workspace!=='calculation') return;
