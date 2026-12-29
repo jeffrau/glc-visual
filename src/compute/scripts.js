@@ -1,17 +1,12 @@
-// The same public Python calls build native and WebAssembly runs. Embed the
-// structured input as quoted JSON literals, including all user-supplied names.
+// Embed the structured input as quoted JSON literals, including user-supplied names.
 export function pythonData(data) {
   return 'json.loads(\n' + JSON.stringify(data, null, 2).split('\n').map(
     line => '    ' + JSON.stringify(line + '\n')).join('\n') + '\n)';
 }
 
-export function runScript(bridge, spec, version) {
-  const cut = bridge.indexOf('\ndef run(run_spec,');
-  if (cut < 0) throw new Error('Missing model builder in bridge');
-  const code = bridge.slice(bridge.indexOf('from fractions'), cut)
-    .replace(/^(from tempfile .*|from time .*|import sys|import traceback)\n/gm, '');
+export function runScript(builder, spec, version) {
   return `# Reproduce with general-linked-cluster==${version}
-${code}
+${builder}
 spec = ${pythonData(spec)}
 calc = calculation(spec)
 result = calc.run(threads=1)

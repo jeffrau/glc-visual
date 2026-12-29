@@ -29,10 +29,10 @@ function update(event, { key, saved, order, repeat, times, capabilities: c, cold
   switch (event) {
     case 'ready':
       text('#version', c.glc + ' · ' + c.glcCommit.slice(0, 7));
-      text('#pyodide', c.pyodide);
+      text('#compiler', c.emscripten);
       text('#cold', (coldMs / 1000).toFixed(2) + ' s');
       text('#memory', mib(c.wasmBytes));
-      text('#size', mib(c.wheelBytes));
+      text('#size', mib(c.moduleBytes));
       text('#status', 'Checking the cluster limit…');
       break;
     case 'start':
@@ -40,7 +40,7 @@ function update(event, { key, saved, order, repeat, times, capabilities: c, cold
       text('#' + key + ' .outcome', 'Running');
       break;
     case 'recovered':
-      text('#recovery', '✓ Python caught the cluster limit and the same worker completed the next run.');
+      text('#recovery', '✓ GLC enforced the cluster limit and the same worker completed the next run.');
       break;
     case 'checked': {
       text('#' + key + ' .outcome', '✓ Passed');
@@ -75,7 +75,7 @@ $('#run').onclick = async () => {
   }
   for (const node of document.querySelectorAll('dd, tbody td:not(:first-child)')) node.textContent = '—';
   for (const node of document.querySelectorAll('.outcome')) node.textContent = 'Pending';
-  text('#status', 'Starting Python…');
+  text('#status', 'Starting GLC…');
   text('#recovery', 'Testing recovery from a cluster limit…');
   let progressEvents = 0;
   try {

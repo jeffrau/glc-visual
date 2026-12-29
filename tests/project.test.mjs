@@ -16,7 +16,7 @@ test('the reference run, model and result documents satisfy the schemas', async 
     validate('run', spec);
     const data = readResult(await read(`examples/results/${key}.json`));
     assert.equal(data.model, spec.modelSnapshot.name);
-    assert.equal(data.software_version, JSON.parse(await read('wheels/manifest.json')).glc);
+    assert.equal(data.software_version, JSON.parse(await read('wasm/manifest.json')).glc);
   }
   assert.throws(() => validate('figure', {}));
 });

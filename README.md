@@ -4,13 +4,13 @@
 
 [Open GLC Visual](https://jeffrau.github.io/glc-visual/) · [Browser benchmark](https://jeffrau.github.io/glc-visual/benchmark.html)
 
-Build a spin model, plan a linked-cluster calculation and explore the resulting series or dispersion. Calculations and Padé analysis use [GLC](https://github.com/jeffrau/glc) in a local Web Worker through Pyodide. No account, remote computation or analytics are involved.
+Build a spin model, plan a linked-cluster calculation and explore the resulting series or dispersion. The browser runs the C++ [GLC](https://github.com/jeffrau/glc) solver directly as WebAssembly in a local Web Worker. The same worker evaluates Padé approximants and spectra. No account, remote computation or analytics are involved.
 
 ## Serving the site
 
-The repository root on `main` is the website. Serve it over HTTPS or run `node tools/serve.mjs` and open [localhost](http://127.0.0.1:8000/). The site includes the GLC wheel, symmetry module, math renderers and fonts. A plain static host loads the pinned Pyodide runtime from jsDelivr on demand. The development server uses local Pyodide when installed.
+The repository root on `main` is the website. Serve it over HTTPS or run `node tools/serve.mjs` and open [localhost](http://127.0.0.1:8000/). The site includes both WebAssembly modules, math renderers and fonts. The solver loads on the first calculation, input check or numerical analysis. **Save Python** downloads a standalone script for a native installation.
 
-Keep `.nojekyll` with the site so that Python files such as `__init__.py` survive static hosting. GitHub Pages uses `main` at `/(root)`. The site also works under a path such as `/glc-visual/`.
+Keep `.nojekyll` with the site and serve `.mjs` as JavaScript and `.wasm` as `application/wasm`. GitHub Pages uses `main` at `/(root)`. The site also works under a path such as `/glc-visual/`.
 
 ## Model
 
@@ -25,7 +25,7 @@ Select spheres and bonds to edit them. Drag to rotate any model, including chain
 
 ## Calculation
 
-Choose **Plan calculation** to keep the lattice in view while editing **Expansion**, **Measurements** and **Solver**. Inspect input shows GLC’s description and native request. **Save Python** exports a standalone calculation for a matching native installation. **Run** starts a worker. **Stop** terminates it. **Open saved** becomes available when the calculation input and solver build match a completed run.
+Choose **Plan calculation** to keep the lattice in view while editing **Expansion**, **Measurements** and **Solver**. **Inspect input** shows a summary and the native GLC request. **Save Python** exports a standalone calculation for a matching native installation. **Run** starts a worker. **Stop** terminates it. **Open saved** becomes available when the calculation input and solver build match a completed run.
 
 Define spin or moment projections with site weights, bond energies, tensor correlations or Hermitian onsite operators. The matrix editor supports site dimensions up to 32. Thermal runs support expectations, all or selected susceptibility pairs and equal-time covariances. Reference expansions can request expectations, static response, excitations and dynamical structure factors subject to GLC’s restrictions. Enter momenta or choose symmetry points and reorder the path by dragging or keyboard.
 
@@ -39,7 +39,7 @@ Drag a rectangle to zoom, middle-drag or Shift-drag to pan, or use one finger to
 
 **Figure** edits the palette, individual lines, labels, grid, legend and size. Use dollar signs around math. Add numeric CSV data with columns x,y and optional Δy or Δx,Δy. Export SVG, PDF, PNG, TIFF, plot code, the original GLC result or a compressed `.glcproj` archive. The plot script takes the saved GLC result path as its first argument.
 
-The header’s **Save** acts on the draft. **Export** in Results acts on the selected run. The draft uses local storage. Completed results, input snapshots and figure settings use IndexedDB in this browser and origin. Opening an archive creates an independent copy. Export anything you need to keep before clearing site data.
+The header’s **Save** acts on the draft. **Export** in Results acts on the selected run. The draft uses local storage. Completed results, input snapshots and figure settings use IndexedDB in this browser and origin. History can reopen results from previous builds. Automatic reuse requires a matching build and input. Opening an archive creates an independent copy. Export anything you need to keep before clearing site data.
 
 ## Local development
 
@@ -47,17 +47,14 @@ Use Node.js 22 or newer. Run `npm ci --ignore-scripts` and `npm run dev`. Ordina
 
 ### Updating the solver
 
-Use Linux, Python 3.14 in a virtual environment, a C++20 compiler, Git, Ninja, CMake, Eigen, Boost and nlohmann/json. On Ubuntu 24.04 the header packages are `libeigen3-dev libboost-dev nlohmann-json3-dev`. The figure tests use `pdftoppm` from `poppler-utils`.
+Use an activated Emscripten SDK with C++20 support, Git, CMake, Ninja, Eigen, Boost and nlohmann/json. See the [build notes](docs/WASM.md) for the tested versions. Update `tools/glc-revision` to a reviewed public commit, then run the following commands.
 
 ```sh
-python -m venv .venv
-. .venv/bin/activate
-python -m pip install -r tools/requirements.txt
-tools/build-wheel.sh
+tools/build-wasm.sh
 node tools/samples.mjs
 ```
 
-The SDK and cross-build environment download on the first wheel build. Review the new wheel, its manifest and the refreshed examples together. Keep only the wheel identified by `wheels/manifest.json`.
+Set `GLC_REPO` to a local clone containing the pinned commit for an offline build. The script reads a clean Git archive, preserving the checkout. Review the generated module, loader, manifest and examples together.
 
 ## Checks
 
@@ -67,11 +64,11 @@ npm run benchmark
 npx playwright install --with-deps chromium firefox webkit
 npm run test:browsers
 node tools/interactive.mjs
-node tools/calculation-page.mjs
-node tools/series-page.mjs
+node tools/calculation-page.mjs chromium firefox webkit
+node tools/series-page.mjs chromium firefox webkit
 npm run build
 ```
 
-With a matching native GLC installed, run `PYTHONPATH=py python -m pytest -q py/tests` and `PYTHONPATH=py python tools/native-benchmark.py`. For additional upstream tests set `GLC_REPO` to a clone containing the pinned revision and run `node tools/upstream.mjs`. That check loads pytest and NumPy into the Pyodide package cache.
+The figure tests require `pdftoppm` from `poppler-utils`. To check Python exports, activate an environment containing the pinned native GLC and run `node tools/check-exports.mjs`. Set `PYTHON` to select the interpreter. For the Python reference suite install `tools/requirements.txt` in that environment and run `PYTHONPATH=py python -m pytest -q py/tests`.
 
-[Build and timings](docs/WHEEL.md) · [Worker protocol](docs/PROTOCOL.md) · [Source differences](docs/DEVIATIONS.md) · [Vista credits](VISTA-SYNC.md) · [MIT license](LICENSE)
+[Build and timings](docs/WASM.md) · [Worker protocol](docs/PROTOCOL.md) · [Source differences](docs/DEVIATIONS.md) · [Vista credits](VISTA-SYNC.md) · [MIT license](LICENSE)

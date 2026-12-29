@@ -24,7 +24,7 @@
     <p class="lead">Check three linked-cluster expansions against known results, then time the square-lattice Heisenberg model on this device. Each calculation runs on one core in a Web Worker.</p>
     <div class="actions">
       <button id="run">Run Benchmark</button><button id="cancel" hidden>Cancel</button>
-      <span id="status" role="status">Python loads when you start.</span>
+      <span id="status" role="status">GLC loads when you start.</span>
     </div>
     <div class="columns">
       <section>
@@ -50,7 +50,7 @@
             <p>Dimer energy and zone-boundary modes</p><div class="files"></div></div>
           <span class="outcome">Pending</span>
         </article>
-        <p id="recovery">A deliberate cluster limit tests whether Python can catch a solver error and run the next calculation.</p>
+        <p id="recovery">A deliberate cluster limit tests whether the worker can recover and run the next calculation.</p>
       </section>
       <section>
         <h2>Square-Lattice Timings</h2>
@@ -61,15 +61,15 @@
         <h2>Runtime</h2>
         <dl>
           <dt>GLC</dt><dd id="version">—</dd>
-          <dt>Pyodide</dt><dd id="pyodide">—</dd>
+          <dt>Emscripten</dt><dd id="compiler">—</dd>
           <dt>Startup</dt><dd id="cold">—</dd>
           <dt>Idle Wasm Memory</dt><dd id="memory">—</dd>
-          <dt>Wheel Size</dt><dd id="size">—</dd>
+          <dt>Wasm Size</dt><dd id="size">—</dd>
         </dl>
       </section>
     </div>
     <details id="details" hidden><summary>Benchmark Report</summary><pre id="report"></pre></details>
-    <footer>GLC uses software binary128 for its main arithmetic in this build. The standard Python interface saves floating coefficients at double precision. Automatic symmetry reduction is off.</footer>
+    <footer>GLC uses software binary128 for its main arithmetic in this build. Floating coefficients are saved at double precision. Automatic symmetry reduction is off.</footer>
   </main>
 </body>
 </html>

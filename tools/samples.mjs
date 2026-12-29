@@ -1,4 +1,4 @@
-// Reference files are actual Result.save outputs from the pinned wheel.
+// Recreate the example downloads with the site’s WebAssembly solver.
 import { mkdir, writeFile } from 'node:fs/promises';
 import { loadRuntime, example } from './node-runtime.mjs';
 

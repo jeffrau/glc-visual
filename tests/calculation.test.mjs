@@ -9,7 +9,7 @@ import {example,loadRuntime} from '../tools/node-runtime.mjs';
 
 const solve=(studio,settings)=>specification(expandModel(studio,Model),studio,{...defaultPlan(),...settings});
 
-test('every example has an editable plan and runs at its specified order in the packaged GLC wheel',async()=>{
+test('every example has an editable plan and runs at its specified order in the WebAssembly solver',async()=>{
   const {dispatch}=await loadRuntime();
   for (const {id} of Examples.entries) {
     const {model,plan}=Examples.project(id);

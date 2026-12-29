@@ -1,1 +1,1 @@
-"""JSON interface to GLC for native tests and browser workers."""
+"""GLC native reference tests and standalone Python export."""

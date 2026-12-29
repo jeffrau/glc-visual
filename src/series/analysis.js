@@ -12,18 +12,22 @@ const diagnostic = row => row.reason || [
 let worker;
 export function stopAnalysis() { worker?.close(); worker = null; }
 
-// Share a Python worker across charts. Each loaded result has an independent
+export function reuseSolver(client) {
+  if (worker) client.close();
+  else worker=client;
+}
+
+// Share the solver across charts. Each loaded result has an independent
 // handle and releases its native buffers when that chart closes.
 export function openWorkerResult(record) {
-  let handle;
+  let handle, client;
   return {
     async request(op, fields) {
-      const client=worker ??= createClient();
+      client ??= (worker ??= createClient());
       handle ??= client.request('load',{text:record.text,sitesText:record.sitesText});
       return client.request(op,{handle:(await handle).handle,...fields});
     },
     destroy() {
-      const client=worker;
       handle?.then(({handle})=>client.request('release',{handle})).catch(()=>{});
     }
   };
@@ -123,7 +127,7 @@ export function analysis({ $, record, name, argument, logSource, saved, redraw, 
     $('all-fits').disabled = $('fit-download').disabled = true;
     const seq = ++generation;
     clearTimeout(timer);
-    $('fit-status').textContent = table ? 'Evaluating…' : 'Loading Python and GLC…';
+    $('fit-status').textContent = table ? 'Evaluating…' : 'Loading GLC…';
     $('fits').inert=true;
     $('reason').textContent='';
     if (selected.size) $('values').textContent='Evaluating…';

@@ -17,7 +17,7 @@ function send(message) {
   return response.value;
 }
 
-test('Studio to the pinned GLC Python worker',async t=>{
+test('Studio to the pinned GLC WebAssembly worker',async t=>{
   runtime=await loadRuntime();
   for(const [id,original] of inputs) await t.test(id,()=>{
     const m=structuredClone(original);

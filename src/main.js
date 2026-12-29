@@ -18,10 +18,10 @@ function draftFromRun(run) {
 }
 
 async function start() {
-  const [manifest]=await Promise.all([read('wheels/manifest.json').then(JSON.parse),loadSchemas(read)]);
+  const [manifest]=await Promise.all([read('wasm/manifest.json').then(JSON.parse),loadSchemas(read)]);
   let api;
   async function python({modelSnapshot,expansion,measurements,overrides,version}) {
-    const code=runScript(await read('py/glcapp/bridge.py'),
+    const code=runScript(await read('py/glcapp/builder.py'),
       {schema:1,model:modelSnapshot.id,modelSnapshot,expansion,measurements,overrides},version||manifest.glc);
     api.download('glc-calculation.py',code);
   }

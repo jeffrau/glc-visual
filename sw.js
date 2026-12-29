@@ -1,11 +1,10 @@
-// From vista@03b1f18 sw.js; changes: scope cache entries to this app and its public dependencies.
+// From vista@03b1f18 sw.js; changes: cache only files served from this app.
 const CACHE = 'glc-visual-v1';
 self.addEventListener('install', event => event.waitUntil(self.skipWaiting()));
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', event => {
   const { request } = event;
-  if (request.method !== 'GET' || !(request.url.startsWith(self.registration.scope) ||
-      request.url.startsWith('https://cdn.jsdelivr.net/'))) return;
+  if (request.method !== 'GET' || !request.url.startsWith(self.registration.scope)) return;
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
     let response;

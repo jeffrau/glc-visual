@@ -96,12 +96,12 @@ export function createHistory({manifest,go,download,error}) {
     async complete(reply,spec,studio) {
       const entry=resultRecord(reply.text,reply.sitesText);
       await add([entry],{...spec,studio,id:uuid(),status:'complete',seconds:reply.seconds,created:Date.now(),
-        revision:manifest.glcCommit,version:manifest.glc,wheel:manifest.wheels[0].sha256,input:inputKey(spec)});
+        revision:manifest.glcCommit,version:manifest.glc,solver:manifest.sha256,input:inputKey(spec)});
     },
     async match(spec) {
       const input=inputKey(spec);
       const hit=(await history()).find(({run})=>run?.status==='complete'&&
-        run.revision===manifest.glcCommit&&run.wheel===manifest.wheels[0].sha256&&run.input===input);
+        run.revision===manifest.glcCommit&&run.solver===manifest.sha256&&run.input===input);
       return hit?()=>open(hit.id):null;
     },
     async saveFigure({key,id},figure) {

@@ -1,33 +1,73 @@
-// Node and the browser use the same interpreter setup and JSON entry point.
-export async function startRuntime({ manifest, loadPyodide, options, read, wheelPath }) {
-  const wheel = manifest.wheels.find(w => w.arithmetic === 'quad');
-  const py = await loadPyodide(options);
-  if (py.version !== manifest.pyodide) throw new Error('Pyodide version mismatch');
-  await py.loadPackage(wheelPath(wheel.file));
-  py.FS.mkdirTree('/app/glcapp');
-  for (const name of ['__init__.py', 'bridge.py']) {
-    py.FS.writeFile('/app/glcapp/' + name, await read('py/glcapp/' + name));
+import createGLC from '../wasm/glc.mjs';
+import {digest} from './model-hash.js';
+import {cell_geometry,prepare} from './request.js';
+import {Results} from './results.js';
+import {findShells} from '../src/model/geometry.js';
+
+function shells(model) {
+  const {dimension,lattice,position}=cell_geometry(model.cell);
+  const sites=model.sites.map((s,i)=>({id:String(i),position:position(s.position)}));
+  return findShells({sites,cell:{vectors:lattice,dimension}},3).map(({links})=>
+    links.map(({a,b,shift})=>({a:model.sites[a].id,b:model.sites[b].id,shift})));
+}
+
+// The browser and Node load the same compiled module and use the same protocol.
+export async function startRuntime(manifest, wasmBinary) {
+  if (wasmBinary.length!==manifest.bytes || digest(wasmBinary)!==manifest.sha256)
+    throw Error('GLC WebAssembly checksum mismatch. Reload the page to update the solver.');
+  const engine=await createGLC({wasmBinary});
+  const results=new Results();
+
+  // Heap strings also work for large spectra and do not use the Wasm stack.
+  function call(request, progress) {
+    const pointer=engine.stringToNewUTF8(JSON.stringify(request));
+    if (!pointer) throw Error('Insufficient memory to send the request to GLC');
+    try {
+      engine.progress=progress;
+      const text=engine.UTF8ToString(engine._glc_dispatch(pointer));
+      if (engine._glc_failed()) throw new Error(text);
+      return text;
+    } finally {
+      engine.progress=null;
+      engine._free(pointer);
+    }
   }
-  // The Python source is constant. Imported data is always passed as JSON.
-  const message = py.runPython(`
-import sys
-sys.path.insert(0, '/app')
-from glcapp.bridge import Session
-Session().message
-`);
-  const dispatch = (request, progress = () => {}) =>
-    JSON.parse(message(JSON.stringify(request), progress));
-  const reply = dispatch({ op: 'capabilities' });
-  if (reply.type === 'error') throw new Error(reply.error.message);
-  const capabilities = reply.value;
-  if (capabilities.glc !== manifest.glc || capabilities.arithmetic !== wheel.arithmetic ||
-      capabilities.has_spglib !== wheel.spglib || capabilities.has_openmp) {
-    throw new Error('GLC build does not match the wheel manifest');
+  const analyze=request=>JSON.parse(call(request));
+  const capabilities=analyze({op:'capabilities'});
+  if (capabilities.glc!==manifest.glc || capabilities.glcCommit!==manifest.glcCommit ||
+      capabilities.arithmetic!=='quad' || capabilities.has_spglib || capabilities.has_openmp)
+    throw Error('The GLC build does not match its manifest');
+  capabilities.moduleBytes=manifest.bytes;
+  capabilities.emscripten=manifest.emscripten;
+
+  function handle(request, progress) {
+    switch(request.op) {
+      case 'init':
+      case 'capabilities': return capabilities;
+      case 'shells': return shells(request.model);
+      case 'check': {
+        const {description,request:native}=prepare(request.run,
+          model=>analyze({op:'classical_info',input:model}));
+        return {description,request:native};
+      }
+      case 'run': {
+        const {request:native,sitesText}=prepare(request.run);
+        native.limits={...native.limits,threads:1};
+        const start=performance.now();
+        const text=call({op:'run',input:native},progress);
+        return {text,sitesText:sitesText??null,seconds:(performance.now()-start)/1000};
+      }
+      default: return results.dispatch(request,analyze);
+    }
   }
-  // Allocated linear memory is comparable across engines. It excludes JS and compiled code.
-  capabilities.wasmBytes = py._module.HEAPU8.byteLength;
-  capabilities.pyodide = py.version;
-  capabilities.glcCommit = manifest.glcCommit;
-  capabilities.wheelBytes = wheel.bytes;
-  return { py, dispatch, capabilities };
+
+  function dispatch(request,progress) {
+    try {
+      const value=handle(request,progress);
+      return {type:request.op==='init'?'ready':'done',value};
+    } catch (error) {
+      return {type:'error',error:{type:error.name,message:error.message,traceback:error.stack}};
+    }
+  }
+  return {dispatch,capabilities};
 }

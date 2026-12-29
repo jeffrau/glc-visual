@@ -39,7 +39,7 @@ try {
       const metadata=async()=>JSON.parse(await chart.locator('metadata').textContent()).panels[0];
       await page.goto(url+'#results');
       await result('plan').waitFor();
-      assert.ok(!requests.some(r => /pyodide|\.whl|mathjax/i.test(r)));
+      assert.ok(!requests.some(r => /glc\.wasm|pyodide|\.whl|mathjax/i.test(r)));
       const sample = await readFile('examples/results/square.json', 'utf8');
       const elapsed = await page.evaluate(text => new Promise(resolve => {
         const files = new DataTransfer();

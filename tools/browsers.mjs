@@ -14,12 +14,14 @@ try {
       page.on('pageerror', e => console.error(e.message));
       page.on('console', m => { if (m.type() === 'error') console.error(m.text()); });
       await page.goto(url + "benchmark.html", { waitUntil: 'domcontentloaded' });
-      assert.ok(!requests.some(r => /pyodide|\.whl|mathjax|three\.js/i.test(r)));
+      assert.ok(!requests.some(r => /glc\.wasm|pyodide|\.whl|mathjax|three\.js/i.test(r)));
       await page.locator('#run').click();
       await page.waitForSelector('body[data-state="done"],body[data-state="error"]', { timeout: 120000 });
       const report = await page.locator('#report').textContent();
       assert.equal(await page.locator('body').getAttribute('data-state'), 'done', report);
       const data = JSON.parse(report);
+      assert.equal(requests.filter(r=>r.endsWith('/wasm/glc.wasm')).length,1);
+      assert.ok(requests.every(r=>r.startsWith(url)&&!/pyodide|\.whl|\.py$/i.test(r)));
       assert.equal(data.checked.length, 3);
       assert.match(data.limit, /max_clusters/);
       assert.equal(data.times[9].length, 3);

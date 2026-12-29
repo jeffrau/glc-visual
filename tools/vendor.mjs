@@ -1,6 +1,7 @@
 // Refresh the browser files in the website root after updating package-lock.json.
 import './mathjax.mjs';
 import './three.mjs';
+import './hash.mjs';
 import { build } from 'esbuild';
 import { copyFile, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 

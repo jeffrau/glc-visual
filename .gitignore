@@ -3,9 +3,6 @@ node_modules/
 __pycache__/
 .pytest_cache/
 *.py[cod]
-/wheels/*
-!/wheels/manifest.json
-!/wheels/general_linked_cluster-*wasm32.whl
 dist/
 build/
 .env*
@@ -13,5 +10,5 @@ build/
 *.glcproj
 .DS_Store
 build-site-*/
-
 .wheel-env/
+*.whl

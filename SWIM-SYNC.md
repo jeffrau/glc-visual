@@ -10,7 +10,7 @@ The model workspace follows Swim Studio 0.6.0 at `f23e69c02f72357ad94f7660105fe4
 | `symmetry.js`, `symmetry-ui.js`, `supercell.js`, `examples.js` | Same names | Preserve site spin metadata, remap momenta and supply GLC plans and examples. |
 | `web/studio/tests/symmetry.test.cjs` | `tests/symmetry.cjs` | Local bundle and GLC supercell and metadata tests |
 
-GLC owns the calculation and results modules in `src/studio`, the Python worker, file formats, series analysis and figure tools. Importing a compatible Swim JSON file uses the model only. A saved GLC Visual draft retains all editor constraints. An expanded GLC model is a list of physical sites and bonds.
+GLC owns the calculation and results modules in `src/studio`, the direct WebAssembly worker, file formats, series analysis and figure tools. Importing a compatible Swim JSON file uses the model only. A saved GLC Visual draft retains all editor constraints. An expanded GLC model is a list of physical sites and bonds.
 
 ## Conventions to check when updating
 

@@ -1,4 +1,4 @@
-"""Shared by native pytest and the Node-hosted Pyodide interpreter."""
+"""Check the native Python interface used by exported calculations."""
 from copy import deepcopy
 from pathlib import Path
 import json

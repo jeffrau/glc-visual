@@ -1,3 +1,4 @@
+import {reuseSolver} from '../series/analysis.js';
 import {createClient} from '../compute/client.js';
 import {runScript} from '../compute/scripts.js';
 import {formula} from '../compute/measurements.js';
@@ -102,7 +103,7 @@ function solver(ui,p,m,manifest) {
       {integer:true,min:1,max:1024}));
   }).join('');
   return settings+section('Enumeration limits',caps+hint('Leave a limit blank to use the GLC default.'))+
-    section('Memory',memory+hint('Each workspace can use up to 1024 MiB. Total memory use also includes Python and the result.'));
+    section('Memory',memory+hint('Each workspace can use up to 1024 MiB. Total memory use also includes the solver and the result.'));
 }
 
 function preview(tab,p,m) {
@@ -153,14 +154,14 @@ export function createCalculation(api) {
       ui.button('Inspect input',()=>execute('check'),'action')+
       ui.button('Save Python',downloadScript,'action')+'</div>';
     if (!report||reportInput!==JSON.stringify(spec)) return section('Input',actions);
-    return section('Input',actions+'<div id="calc-report">'+hint('GLC accepted the input.')+
+    return section('Input',actions+'<div id="calc-report">'+hint('Prepared the native GLC request.')+
       '<pre tabindex="0">'+esc(report.description)+'</pre>'+
       '<details><summary>Native request</summary><pre tabindex="0">'+esc(JSON.stringify(report.request,null,2))+'</pre></details></div>');
   }
   async function downloadScript() {
     try {
       const run=currentSpec();
-      const script=runScript(await api.read('py/glcapp/bridge.py'),run,api.manifest.glc);
+      const script=runScript(await api.read('py/glcapp/builder.py'),run,api.manifest.glc);
       api.download('glc-calculation.py',new Blob([script],{type:'text/plain'}));
     } catch (e) {status(e.message,true);}
   }
@@ -175,7 +176,7 @@ export function createCalculation(api) {
     let failure;
     try {
       const run=currentSpec(),snapshot=structuredClone(api.snapshot());
-      job={started:performance.now(),stage:'Starting Python and GLC…',saving:false};
+      job={started:performance.now(),stage:'Starting GLC…',saving:false};
       job.timer=setInterval(renderProgress,300);
       render();
       client??=createClient(progress);
@@ -192,6 +193,9 @@ export function createCalculation(api) {
         renderProgress();
         if (here()) foot.querySelector('button').disabled=true;
         await api.complete(reply,run,snapshot);
+        // Hand the initialized Wasm instance to Results for fits and spectra.
+        reuseSolver(client);
+        client=null;
       }
     } catch (e) {
       failure=e;

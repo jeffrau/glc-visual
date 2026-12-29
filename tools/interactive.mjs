@@ -4,7 +4,6 @@ import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {chromium,firefox,webkit} from 'playwright';
 import {serve} from './serve.mjs';
-import {loadRuntime} from './node-runtime.mjs';
 
 const {url,server}=await serve();
 const errors=[];
@@ -13,6 +12,8 @@ async function exercise(browser,name) {
   page.on('pageerror',e=>{console.error(e);errors.push(e.message);});
   page.on('response',r=>{if(!r.ok()&&r.status()!==304) errors.push(r.url());});
   page.setDefaultTimeout(12000);
+  const workers=[];
+  page.on('worker',worker=>{if(worker.url().endsWith('/workers/glc-worker.js')) workers.push(worker);});
   const click=s=>page.locator(s).first().click();
   const action=id=>click('[data-act="'+id+'"]');
   const get=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('glc-visual.studio.1')));
@@ -100,15 +101,14 @@ async function exercise(browser,name) {
     await load('examples/square.json');await page.waitForFunction(()=>document.querySelector('#title').textContent.includes('Square'));
     await action('calculate');await click('#calc-run');
     await page.locator('[data-result=series]').waitFor({timeout:45000});
+    await page.locator('[data-result=fits] button').first().waitFor();
+    assert.equal(workers.length,1,'the first analysis should reuse the calculation worker');
     await click('[data-result=export]');
     const archive=await download('[data-result=downloads] button:has-text(".glcproj")');
     await click('[data-result=export]');
     const python=await download('[data-result=downloads] button:has-text("Calculation in Python")');
-    if(name==='chromium') {
-      const {py}=await loadRuntime();
-      py.runPython(python.buffer.toString());
-      assert.ok(py.FS.stat('result.json').size>1000);
-    }
+    assert.match(python.buffer.toString(),/calc\.run\(threads=1\)/);
+    assert.match(python.buffer.toString(),/Square Heisenberg/);
     await click('nav a[href="#model"]');await click('#new');
     await load(archive);await page.locator('[data-result=series]').waitFor();
     assert.equal((await get()).model.sites.length,0,'history must preserve a distinct draft');
