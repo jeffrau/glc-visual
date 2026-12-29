@@ -1,9 +1,8 @@
 import { freeEnergyTable, fromLogFit } from './thermal.js';
 import { createClient } from '../compute/client.js';
 
-const $ = id => document.getElementById(id);
-const key = row => row.m + '/' + row.n;
 import {tex,decimal} from '../ui/math.js';
+const key = row => row.m + '/' + row.n;
 const diagnostic = row => row.reason || [
   row.pole_between_origin_and_evaluation && 'Intervening real pole',
   row.near_pole_zero_cancellations && 'Near pole-zero cancellation',
@@ -13,11 +12,29 @@ const diagnostic = row => row.reason || [
 let worker;
 export function stopAnalysis() { worker?.close(); worker = null; }
 
-export function analysis({ record, name, argument, logSource, saved, redraw, download }) {
-  let handle, timer, generation = 0, lastKey, table;
+// Share a Python worker across charts. Each loaded result has an independent
+// handle and releases its native buffers when that chart closes.
+export function openWorkerResult(record) {
+  let handle;
+  return {
+    async request(op, fields) {
+      const client=worker ??= createClient();
+      handle ??= client.request('load',{text:record.text,sitesText:record.sitesText});
+      return client.request(op,{handle:(await handle).handle,...fields});
+    },
+    destroy() {
+      const client=worker;
+      handle?.then(({handle})=>client.request('release',{handle})).catch(()=>{});
+    }
+  };
+}
+
+export function analysis({ $, record, name, argument, logSource, saved, redraw, download }) {
+  let timer, generation = 0, lastKey, table;
+  const result=openWorkerResult(record);
   const cache = new Map();
   const selected = new Set(saved?.traces.filter(t => t.source.kind === 'approximant' &&
-    Number.isInteger(t.source.m) && Number.isInteger(t.source.n)).map(t => key(t.source)));
+    Number.isInteger(t.source.m) && t.source.m>=0 && t.source.m<=12 && Number.isInteger(t.source.n) && t.source.n>0 && t.source.n<=12).map(t => key(t.source)));
   const dlog = () => $('method').value === 'dlog';
   const degree = () => $('degree').valueAsNumber;
   $('method').value = saved?.method === 'dlog' ? 'dlog' : 'pade';
@@ -28,27 +45,34 @@ export function analysis({ record, name, argument, logSource, saved, redraw, dow
   $('clear-fits').disabled = !selected.size;
 
   async function request(op, args) {
-    const client = worker ??= createClient();
-    handle ??= client.request('load', { text: record.text, sitesText: record.sitesText });
-    return client.request(op, { handle: (await handle).handle, name:logSource||name, ...args });
+    return result.request(op, { name:logSource||name, ...args });
   }
 
   function update() {
     for (const b of $('fits').querySelectorAll('button')) {
       b.setAttribute('aria-pressed', String(selected.has(b.dataset.fit)));
     }
+    if (selected.size && table) {
+      const values=Array.from(selected).slice(0,4).map(pair=>{
+        const value=table.approximants.find(row=>key(row)===pair)?.value;
+        return tex('['+pair+']='+(Number.isFinite(value)?decimal(value):'\\text{—}'));
+      });
+      if (selected.size>4) values.push('+'+(selected.size-4)+' more');
+      $('values').replaceChildren(...values);
+    }
     $('clear-fits').disabled = !selected.size;
-    $('plot').textContent = selected.size ? (dlog() ? 'Dlog-Padé' : 'Padé') : 'Partial Sums';
+    $('plot').textContent = selected.size ? (dlog() ? 'Dlog-Padé' : 'Padé') : 'Partial sums';
   }
   function fill(data) {
     const rows = data.approximants;
     $('reason').textContent = '';
-    $('fit-status').replaceChildren(data.eligible_fits + ' eligible fits of ' + rows.length + ' at ',
-      tex(argument+'='),String(Number(data.evaluation_point.toPrecision(7))));
+    $('fit-status').replaceChildren(data.eligible_fits + ' of ' + rows.length + ' eligible at ',
+      tex(argument+'='+decimal(data.evaluation_point)));
     $('fit-download').disabled = false;
     $('all-fits').disabled = !data.eligible_fits;
     const range = data.eligible_value_range;
-    $('spread').textContent = range ? range.map(v => v.toPrecision(8)).join(' – ') + '. ' + data.comparison_note : '';
+    $('spread').replaceChildren();
+    if (range) $('spread').append('Eligible range ',tex(range.map(decimal).join('\\;\\text{–}\\;')),'. ',data.comparison_note||'');
     const grid = $('fits');
     const heading = document.createElement('tr');
     const th = value => Object.assign(document.createElement('th'), { textContent: value });
@@ -64,14 +88,25 @@ export function analysis({ record, name, argument, logSource, saved, redraw, dow
         if (!row) continue;
         const button = document.createElement('button');
         if (row.status==='rejected') button.textContent='Rejected';
+        else if (row.value==null) button.textContent='—';
         else tex(decimal(+row.value.toPrecision(5)),button);
         button.dataset.fit = key(row);
         button.dataset.status = row.eligible ? 'eligible' : row.status === 'fit' ? 'ineligible' : 'rejected';
         button.title = '[' + key(row) + '] ' + diagnostic(row) + (row.value == null ? '' : ' · ' + row.value);
-        button.onfocus = button.onmouseenter = () => { $('reason').textContent = button.title; };
+        const explain=()=>{
+          const message=$('reason');
+          message.replaceChildren(tex('['+key(row)+']'),' ',diagnostic(row));
+          const reals=(row.poles||[]).filter(([re,im])=>Math.abs(im)<1e-9*(1+Math.abs(re))).map(p=>p[0]);
+          if (reals.length) message.append(' · Real '+(reals.length>1?'poles ':'pole '),tex(argument+'='+reals.map(decimal).join(',\\,')));
+        };
+        button.onfocus=explain;
+        button.setAttribute('aria-label',button.title);
         button.onclick = () => {
-          $('reason').textContent = button.title;
-          if (!selected.delete(key(row)) && row.status === 'fit') selected.add(key(row));
+          explain();
+          if (!selected.delete(key(row))) {
+            if (row.status!=='fit') return;
+            selected.add(key(row));
+          }
           update();
           redraw();
         };
@@ -88,16 +123,21 @@ export function analysis({ record, name, argument, logSource, saved, redraw, dow
     $('all-fits').disabled = $('fit-download').disabled = true;
     const seq = ++generation;
     clearTimeout(timer);
-    if (!handle) $('fit-status').textContent = 'Loading Python and GLC…';
+    $('fit-status').textContent = table ? 'Evaluating…' : 'Loading Python and GLC…';
+    $('fits').inert=true;
+    $('reason').textContent='';
+    if (selected.size) $('values').textContent='Evaluating…';
     timer = setTimeout(async () => {
       try {
         const data = await request('table', { at, degree: degree(), dlog: dlog() });
         if (generation !== seq) return;
         table = logSource ? freeEnergyTable(data) : data;
         fill(table);
+        $('fits').inert=false;
       } catch (error) {
         if (generation !== seq) return;
         $('fit-status').textContent = error.message;
+        if (selected.size) $('values').textContent='';
         $('fits').replaceChildren();
         $('spread').textContent = '';
         $('all-fits').disabled = $('fit-download').disabled = true;
@@ -152,8 +192,7 @@ export function analysis({ record, name, argument, logSource, saved, redraw, dow
     destroy() {
       generation++;
       clearTimeout(timer);
-      const client = worker;
-      handle?.then(({handle}) => client.request('release', {handle})).catch(() => {});
+      result.destroy();
     }
   };
 }

@@ -93,8 +93,8 @@
     ],
     "worker_bytes_estimate": 95280,
     "worker_seconds": {
-      "contraction": 0.0038331780000000005,
-      "subtraction": 0.00023905
+      "contraction": 0.0038485159999999997,
+      "subtraction": 0.000281861
     }
   },
   "cluster_count": 270,
@@ -225,13 +225,13 @@
   },
   "model": "Classical planar ferromagnet",
   "phase_seconds": {
-    "assembly": 0.000206981,
-    "coloring": 0.000164841,
-    "contraction_and_subtraction": 0.004080478,
-    "enumeration": 0.001782783,
-    "grouping": 0.003158226,
-    "moments": 0.000529262,
-    "projection": 0.002619695
+    "assembly": 0.00020746,
+    "coloring": 0.00017357,
+    "contraction_and_subtraction": 0.004139467,
+    "enumeration": 0.001928843,
+    "grouping": 0.003191575,
+    "moments": 0.000628971,
+    "projection": 0.003612466
   },
   "series": {
     "energy_per_cell": {
@@ -398,7 +398,7 @@
     }
   },
   "sites_per_cell": 1,
-  "software_version": "0.31.0",
+  "software_version": "0.32.1",
   "source_convention": "H(t)=H-sum_i t_i Q_i",
   "worker_threads": 1
 }

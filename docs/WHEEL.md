@@ -1,37 +1,44 @@
 # The browser solver
 
-GLC 0.31.0 at [3d34617](https://github.com/jeffrau/glc/commit/3d346172c7d8ac26f2346c3898f7ca2a0eb70c86) runs unmodified with Pyodide 314.0.8, CPython 3.14 and Emscripten 5.0.3. The application uses the ordinary GLC solver. Its C++ `long double` has a 113-bit significand under wasm32. The manifest calls this wheel `quad`. The optional native GLC solver called `quad` is a different build and `glc.has_quad` remains false. Python float views and the ordinary saved coefficient files retain binary64 precision.
+GLC Visual ships **GLC 0.32.1** from [78ab0380](https://github.com/jeffrau/glc/commit/78ab0380c50e06576630acacf2ba67dd8e444a85), compiled for Pyodide 314.0.8, CPython 3.14 and Emscripten 5.0.3. The [manifest](../wheels/manifest.json) records the full revision, byte count and SHA-256 of the wheel.
 
-## Measurements
+The browser runs the ordinary serial GLC solver. Its C++ `long double` has a 113-bit significand under wasm32, so the manifest calls the arithmetic `quad`. The optional native GLC quad module is disabled and `glc.has_quad` remains false. Python floats and ordinary saved coefficients retain binary64 precision.
 
-Single-core Linux measurements for the spin-½ square Heisenberg antiferromagnet with nearest-neighbour exchange 1, uniform z susceptibility, symmetry off. One warm-up at order 4. Each order column is the median of three calls to `calc.run(threads=1)`, in seconds. The browser checks also run the planar and dimer examples before timing. Startup includes the interpreter, wheel and bridge, using a fresh worker over loopback or local disk in Node. Public network time will vary. Memory is allocated idle Wasm linear memory, excluding JS, compiled code and the browser itself.
+## Build notes
 
-| Runtime | Wheel | Startup | Idle Wasm | Order 6 | Order 8 | Order 9 |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Native baseline from the original brief | — | — | — | — | 0.140 | 0.490 |
-| Native 0.31.0, same machine | — | 0.068 s | — | 0.00295 | 0.0519 | 0.235 |
-| Node 26.13.1 | 2.26 MiB | 1.315 s | 36 MiB | 0.0117 | 0.0953 | 0.419 |
-| Chrome for Testing 161.0.8219.4 | 2.26 MiB | 1.147 s | 36 MiB | 0.0072 | 0.0792 | 0.368 |
-| Firefox 162.0.1 | 2.26 MiB | 1.145 s | 36 MiB | 0.007 | 0.086 | 0.371 |
-| Playwright WebKit 27.2 on Linux | 2.26 MiB | 0.965 s | 36 MiB | 0.008 | 0.106 | 0.488 |
-| Safari on macOS | untested | — | — | — | — | — |
+The build reads a clean Git archive. For this revision Clang rejects `Job job{};` in `src/high_temperature.cpp` because a nested `Series` constructor is explicit. The build script uses `auto job = Job();` in that temporary source copy to value-initialize the job. The change is guarded by commit and source line. The upstream checkout, algorithms and arithmetic stay unchanged.
 
-Browser order 9 was 1.56–2.08 times the local native time. All three engines caught the deliberate `max_clusters` error, completed subsequent runs in the same worker, and reproduced the reference coefficients and three zone-boundary energies (1.161165625). The first build keeps one worker. The idle figure alone cannot predict peak solver allocations.
+The build uses `-O3`, standard Wasm exceptions and Boost.Multiprecision standalone mode. This allows standard-library floating conversion on Emscripten without Boost.Math's restriction on `long double`. Installation stripping is disabled to preserve the Wasm dynamic-linking section. The wheel omits OpenMP, spglib, GMP and XDiag. The model editor loads the separate [crystal-symmetry module](../SWIM-SYNC.md#shared-crystal-symmetry).
 
-## Arithmetic decision
+## Verification
 
-Keep **A**, the unmodified build. The highest measured order took less than half a second on this test machine. Higher orders and other Hamiltonians may cost much more. Software binary128 keeps extra digits through subcluster subtraction. A binary64 alternative could reduce time and memory at the cost of more cancellation. Its accuracy and speed have not been measured.
+A comparison with a native GCC build of the same unmodified commit covered nine calculations. Series names and known orders matched. Across 481 coefficients the largest absolute difference was 5.56 × 10⁻¹⁶ or less.
 
-| Alternative | Benefit | Cost |
-| --- | --- | --- |
-| B. Build option upstream | Explicit, testable option shared with native builds | Requires a change to GLC and cross-precision tests |
-| C. Build-time patch | Local experiment with an unchanged upstream repository | Maintain a source diff across releases |
-| D. Replacement header | Avoid maintaining a source diff | Fragile include order and risk of selecting the wrong type |
+- The square Heisenberg antiferromagnet at order 9, classical planar ferromagnet at order 6 and alternating dimer chain at order 4.
+- A spin-1 square lattice with off-diagonal and diagonal single-ion anisotropy at order 4, using both the `general` and `products` thermal graph kernels.
+- An alternating spin-½ and spin-5/2 chain at order 3, an Ising expansion at order 4 and a high-field expansion at order 3.
+- A square-lattice thermal covariance calculation at order 6, evaluated at four momenta.
 
-## Rebuilding and updating
+The pinned Pyodide tests exercise explicit spin rotations, translated bond anchors, operator bases that do not close under a symmetry, and repeated graphs within a batch. They compare spatial responses with and without reuse. The visual editor still sends expanded model inputs with solver symmetry disabled. The tests for automatic space-group discovery require spglib.
 
-Use the [Pyodide CMake toolchain](https://pyodide-build.readthedocs.io/en/latest/tutorials/cmake.html) through `tools/build-wheel.sh`. It fetches the exact commit in `tools/glc-revision` into a temporary directory. Set `GLC_REPO` to a local clone to read that commit from Git without fetching. Neither path reads uncommitted solver files. The SDK is managed by pyodide-build. Header-only dependencies come from the system prefix, or `HEADER_PREFIX`. The release build uses `-O3` at compile and link time, standard Wasm exception handling, and no fast-math flags.
+All three browser engines reproduced the three benchmark examples, including the three zone-boundary energies of 1.161165625 for the dimer chain. Each caught a deliberate `max_clusters` error and completed subsequent calculations in the same worker. The Linux WebKit check leaves Safari on macOS untested.
 
-To update GLC, review the new public commit, replace the full hash in `tools/glc-revision`, then rerun the native, wheel and browser checks in the README. The manifest records the version, exact revision, byte count, Pyodide pin and SHA-256 of the resulting wheel. Build the wheel locally and review its contents before publishing. If changing Pyodide, update the exact npm version and its lockfile together and check the pyodide-build version in `tools/requirements.txt`.
+## Timings
 
-The script uses Boost.Multiprecision standalone mode for its standard-library floating conversion. This avoids Boost.Math's compile-time exclusion of Emscripten long double. Installation stripping is disabled to preserve the Wasm dynamic-linking section. Spglib, OpenMP, GMP, XDiag and the optional native quad module are disabled.
+These local Linux measurements use the spin-½ square Heisenberg antiferromagnet with nearest-neighbour exchange 1, uniform z susceptibility and solver symmetry disabled. After a warm-up at order 4, each order column gives the median of three calls to `calc.run(threads=1)`. All values are seconds. Native startup measures the Python import. Wasm startup includes loading the interpreter, wheel and bridge from local disk or a loopback server. Browser checks run the three examples before timing.
+
+| Runtime | Startup | Order 6 | Order 8 | Order 9 |
+| --- | ---: | ---: | ---: | ---: |
+| Native GCC 16.2 | 0.072 | 0.00229 | 0.0375 | 0.173 |
+| Node 26.15.1 | 1.27 | 0.0076 | 0.0798 | 0.368 |
+| Chrome for Testing 161.0.8219.4 | 1.29 | 0.0069 | 0.0846 | 0.388 |
+| Firefox 162.0.1 | 1.34 | 0.006 | 0.087 | 0.397 |
+| Playwright WebKit 27.2 | 1.16 | 0.011 | 0.111 | 0.497 |
+
+The wheel is 3.03 MiB. Each Wasm runtime allocated 36 MiB of idle linear memory, excluding JavaScript, compiled code and the browser itself. Peak memory depends on the model and order. Startup and run times vary with network and machine load.
+
+## Updating GLC
+
+Review the new public commit, replace the full hash in `tools/glc-revision` and revisit the compiler workaround. Follow the [local build and test instructions](../README.md). Set `GLC_REPO` to a local clone to use an existing commit without fetching. Otherwise `tools/build-wheel.sh` fetches the specified commit into a temporary repository. The script uses pyodide-build to manage the SDK and reads header dependencies from the system prefix or `HEADER_PREFIX`.
+
+Refresh the examples with `node tools/samples.mjs`. Check the wheel contents, manifest and results together, and keep only the current wheel. If changing Pyodide, update the exact npm version and its lockfile together and check the pyodide-build pin in `tools/requirements.txt`.

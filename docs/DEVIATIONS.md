@@ -1,11 +1,11 @@
 # Source and platform differences
 
-- The solver is the latest public GLC at initial implementation, 0.31.0, pinned by full commit instead of the brief's 0.28.0. In this release NLCE is exposed as `glc.nlce`.
+- The [browser solver](WHEEL.md) uses GLC 0.32.1, pinned by full public commit. A revision-specific initialization change in the temporary build tree allows Clang to compile this version.
+- The editor applies crystallographic constraints through the shared [crystal-symmetry](../vendor/crystal-symmetry/README.md) version 1 Wasm adapter. GLC receives the expanded sites and interactions. The GLC wheel runs with solver symmetry reduction disabled.
+- The editor handles individual quantum and classical spins. The bridge and regression fixtures also exercise grouped sites in a dimer chain. The model editor does not yet construct custom groups.
 - Floating classical results from GLC use `classical.schema = "v1"` and omit the top-level schema version. The reader accepts that case without rewriting the original. Rational results use version 2.
 - Standard `Series.coefficients_decimal` raises when original quad tokens are unavailable. The bridge then sends round-trip Python float representations. The app preserves original result text separately.
-- The native 8 GiB default workspace size in `include/glc/clusters.hpp` wraps to zero on wasm32. The bridge passes 1 GiB each for the local and support workspace limits. This is a per-workspace bound. The upstream NLCE sequence tests need the same public limit arguments. Without these limits five tests stop at the order budget check.
-- Playwright on Linux covers WebKit. Verification in Apple's Safari is still needed.
-- MathJax 4 can split inline math into several SVGs at relation signs. The figure engine requests display mode so every label, including `n = 9`, produces a single complete outline group.
-- Interactive shell search uses reciprocal-vector bounds in JavaScript so cell edits work before Python starts. The wheel tests compare every link of the first three shells with `glc.neighbours` on all twelve library lattices. The Shastry–Sutherland preset selects two orthogonal dimers from the second shell. Previewing that shell shows all its links.
-- The editor uses KaTeX with locally served STIX Two fonts. The figure engine swaps in a complete MathJax SVG once all labels have been converted to paths.
-- A draft model is independent of completed runs. Each new calculation creates a project with a snapshot. Model edits leave earlier results intact.
+- The native 8 GiB workspace default in `include/glc/clusters.hpp` wraps to zero on wasm32. The bridge passes 1 GiB each for the local and support workspace limits. The upstream NLCE sequence and thermal covariance tests use the same public limit arguments.
+- The editor renders mathematics with KaTeX. The figure engine asks MathJax for display-mode SVGs to keep labels such as `n = 9` together as a single outline group.
+- Each completed calculation keeps a model snapshot. Later edits to the draft leave earlier results intact.
+- Playwright on Linux covers Chromium, Firefox and WebKit. Safari on macOS still needs a separate check.

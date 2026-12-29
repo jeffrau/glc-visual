@@ -14,3 +14,13 @@ def browser_budget(request, monkeypatch):
         # pytest restores the original default after each upstream test.
         limits = dict(max_local_workspace_bytes=BUDGET, max_support_workspace_bytes=BUDGET)
         monkeypatch.setattr(glc, "nlce", partial(glc.nlce, limits=limits))
+    elif request.module.__name__ == "test_thermal_covariance":
+        # Keep upstream batch and cache settings. Supply only missing wasm32
+        # workspace defaults, as the normal browser bridge does.
+        original = glc.high_temperature
+
+        def thermal(*args, limits=None, **kwargs):
+            workspace = dict(max_local_workspace_bytes=BUDGET, max_support_workspace_bytes=BUDGET)
+            return original(*args, limits={**workspace, **(limits or {})}, **kwargs)
+
+        monkeypatch.setattr(glc, "high_temperature", thermal)

@@ -3,6 +3,7 @@ import { layout, extent, zoom } from './layout.js';
 import { geometry } from './traces.js';
 import { outline } from './math.js';
 
+let nextClip = 1;
 const ns = 'http://www.w3.org/2000/svg';
 function svg(name, attrs, text) {
   const node = document.createElementNS(ns, name);
@@ -14,7 +15,8 @@ const tickLabel = n => '$' + Number(n.toPrecision(7)).toString().replace(/e\+?(-
 
 // The SVG has one coordinate system in print points. Interactive readouts
 // live beside it, so the export is always the visible paper without handles.
-export function createFigure(container, initial, { resolve, bound=r=>r, onChange, onMarker, typeset = outline, onError }) {
+export function createFigure(container, initial, { resolve, bound=r=>r, onChange, onMarker, readoutTex, typeset = outline, onError }) {
+  const clipId = 'panel-clip-' + nextClip++;
   let spec, paper, ready, grid, latest, samples, version = 0;
   const controller = new AbortController();
   const { signal } = controller;
@@ -67,7 +69,7 @@ export function createFigure(container, initial, { resolve, bound=r=>r, onChange
       width: size.width + 'in', height: size.height + 'in', fill: '#111111' });
     root.append(svg('title', {}, snapshot.name), svg('metadata', {}, JSON.stringify(snapshot)),
       svg('rect', { width, height, fill: '#ffffff' }));
-    const defs = svg('defs', {}), clip = svg('clipPath', { id: 'panel-clip' });
+    const defs = svg('defs', {}), clip = svg('clipPath', { id: clipId });
     clip.append(svg('rect', { x: left, y: top, width: right - left, height: bottom - top }));
     defs.append(clip);
     root.append(defs);
@@ -80,6 +82,11 @@ export function createFigure(container, initial, { resolve, bound=r=>r, onChange
       labels.push(async () => {
         const box = await typeset(tex, pt);
         const scale = Math.min(1, maxWidth / box.width);
+        if (!rotate && anchor===.5) {
+          const half=box.width*scale/2+1;
+          const center=Math.max(half,Math.min(width-half,x));
+          node.setAttribute('transform','translate('+center+','+y+')');
+        }
         const group = svg('g', { transform: `scale(${scale}) translate(${-anchor * box.width},${-box.height / 2})` });
         group.append(box.node);
         return () => node.replaceChildren(group);
@@ -89,11 +96,14 @@ export function createFigure(container, initial, { resolve, bound=r=>r, onChange
       d, stroke: color, 'stroke-width': weight, fill: 'none'
     }));
     const len = font * .36;
-    for (const value of g.tx) {
+    const ticks = panel.x.ticks?.filter(t => t.value >= panel.x.range[0] && t.value <= panel.x.range[1])
+      ?? g.tx.map(value => ({value, label:tickLabel(value)}));
+    for (const tick of ticks) {
+      const value = tick.value;
       const x = px(value);
-      if (style.grid) path(`M${x} ${top}V${bottom}`, '#e2e2e2', .4);
+      if (style.grid || panel.x.ticks) path(`M${x} ${top}V${bottom}`, '#e2e2e2', .4);
       path(`M${x} ${top}v${len}M${x} ${bottom}v${-len}`, '#111111', .55);
-      label(tickLabel(value), x, bottom + .85 * font, font * .9, .5, 0, (right - left) / g.tx.length);
+      label(tick.label, x, bottom + .85 * font, font * .9, .5, 0, (right - left) / ticks.length);
     }
     for (const value of g.ty) {
       const y = py(value);
@@ -103,7 +113,7 @@ export function createFigure(container, initial, { resolve, bound=r=>r, onChange
     }
     label(panel.x.label, (left + right) / 2, height - font * .99, font, .5, 0, right - left, 'x');
     label(panel.y.label, font * .91, (top + bottom) / 2, font, .5, -90, bottom - top, 'y');
-    const layer = svg('g', { 'clip-path': 'url(#panel-clip)' });
+    const layer = svg('g', { 'clip-path': 'url(#' + clipId + ')' });
     for (let i = data.length - 1; i >= 0; i--) {
       const { color, dash, width } = traces[i].style;
       for (const { filled, ...attrs } of geometry(traces[i].kind, data[i], g)) {
@@ -279,6 +289,11 @@ export function createFigure(container, initial, { resolve, bound=r=>r, onChange
     }
     if (event.pointerType==='touch') return;
     if (!samples.length) return;
+    if (readoutTex) {
+      tex(readoutTex(mix(range(),pos.x)), readout);
+      readout.hidden=false;
+      return;
+    }
     const index=Math.round(pos.x*(samples[0].x.length-1));
     const x=samples[0].x[index];
     const values=samples.slice(0,5).map(s=>s.label.replaceAll('$','')+'\\colon '+
@@ -304,14 +319,17 @@ export function createFigure(container, initial, { resolve, bound=r=>r, onChange
     selection.hidden=true;
     if (grab) {movePoint(end.x);onMarker?.(point,true);return;}
     const dx=Math.abs(end.u-start.u),dy=Math.abs(end.v-start.v);
-    if (dx>=4 && dy>=4) {
+    if (dx<4 && dy<4 && point!=null) {
+      movePoint(end.x);
+      onMarker?.(point,true);
+    } else if (dx>=4 && dy>=4) {
       onChange(crop(grid.xr,start.x,end.x),null,crop(grid.yr,start.y,end.y));
     }
   });
   listen('pointerleave',()=>{readout.hidden=true;});
   listen('pointercancel',()=>{drag=null;finishPan(true);selection.hidden=true;});
   listen('wheel',event=>{
-    if (!paper || gesture) return;
+    if (!paper || gesture || event.ctrlKey || event.metaKey) return;
     event.preventDefault();
     axes(event.deltaY>0?1.2:1/1.2,fraction(event));
   });
@@ -369,5 +387,37 @@ export function createFigure(container, initial, { resolve, bound=r=>r, onChange
       return new Blob([await tiffOf(await canvasAt(dpi), dpi)], { type: 'image/tiff' });
     },
     destroy() { version++; observer.disconnect(); controller.abort(); container.replaceChildren(); }
+  };
+}
+
+// The interactive viewport follows its panel. Print presets retain their real
+// page dimensions and font sizes, independent of viewport and device scale.
+export function interactiveFigure(container, initial, options) {
+  let spec=initial, chart, previous;
+  function resize(force=false) {
+    const w=container.clientWidth, h=container.clientHeight;
+    if (!w || !h || (!force && previous===w+':'+h)) return;
+    previous=w+':'+h;
+    const style={...spec.style,fontSize:w<520?15:17};
+    const live={...spec,style,size:{width:w/72,height:h/72,unit:'in'}};
+    live.panels=spec.panels.map(panel=>({...panel,traces:panel.traces.map(t=>({...t,
+      style:{...t.style,width:t.style.width*2,
+        dash:t.style.dash==='none'?'none':t.style.dash.split(' ').map(d=>d*1.8).join(' ')}
+    }))}));
+    if (chart) chart.update(live);
+    else chart=createFigure(container,live,options);
+  }
+  const observer=new ResizeObserver(()=>resize());
+  observer.observe(container);
+  resize();
+  return {
+    update(next) {spec=next;resize(true);},
+    setMarker(at) {chart?.setMarker(at);},
+    async export(format, dpi) {
+      const paper=createFigure(document.createElement('div'),spec,{...options,onError:()=>{}});
+      try {return await paper['to'+format]({dpi});}
+      finally {paper.destroy();}
+    },
+    destroy() {observer.disconnect();chart?.destroy();}
   };
 }

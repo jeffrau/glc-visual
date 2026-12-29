@@ -3,349 +3,183 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>GLC · General Linked Cluster</title>
-  <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="vendor/katex.css">
-  <link rel="preload" href="vendor/fonts/stix-two-text-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="katex-stix.css">
-  <script type="importmap">
-    {"imports":{"katex":"./vendor/katex.js","three":"./vendor/three.js","three/addons/controls/OrbitControls.js":"./vendor/OrbitControls.js"}}
-  </script>
-  <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="series.css">
+  <title>GLC Visual · General Linked Cluster</title>
+  <meta name="description" content="Build magnetic lattices, run linked-cluster expansions and explore series and spectra in your browser.">
+  <link rel="icon" href="studio/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="studio/fonts/math.css">
+  <link rel="stylesheet" href="studio/style.css">
+  <link rel="stylesheet" href="studio/glc.css">
+  <link rel="stylesheet" href="calculation.css">
+  <link rel="stylesheet" href="results.css">
+  <script type="importmap">{"imports":{"katex":"./vendor/katex.js"}}</script>
+  <script defer src="studio/js/model.js"></script>
+  <script defer src="studio/js/katex.min.js"></script>
+  <script defer src="studio/js/plot-tex.js"></script>
+  <script defer src="studio/js/units.js"></script>
+  <script defer src="studio/js/notation.js"></script>
+  <script defer src="studio/js/supercell.js"></script>
+  <script defer src="studio/crystal-symmetry.js"></script>
+  <script defer src="studio/js/symmetry.js"></script>
+  <script defer src="studio/js/constraints.js"></script>
+  <script defer src="studio/js/coordinates.js"></script>
+  <script defer src="studio/js/three.js"></script>
+  <script defer src="studio/js/solids.js"></script>
+  <script defer src="studio/js/sublattices.js"></script>
+  <script defer src="studio/js/viewer.js"></script>
+  <script defer src="studio/js/placement.js"></script>
+  <script defer src="studio/js/examples.js"></script>
+  <script defer src="studio/js/sheet.js"></script>
+  <script defer src="studio/js/app.js"></script>
+  <script defer src="studio/js/symmetry-ui.js"></script>
+  <script defer src="studio/js/context.js"></script>
+  <script defer src="studio/js/zone-points.js"></script>
+  <script defer src="studio/js/zone.js"></script>
+  <script defer src="studio/js/units-ui.js"></script>
+  <script defer src="studio/js/couplings.js"></script>
+  <script defer src="studio/js/glc.js"></script>
   <script type="module" src="src/main.js"></script>
 </head>
-<body class="viewing">
-  <header class="topbar">
-    <a class="brand" href="#/model" aria-label="GLC home"><svg width="34" height="30" viewBox="0 0 34 30" aria-hidden="true">
-      <path d="M4 21V8H17V21H30M4 21H17" stroke="currentColor" stroke-width="1.6" fill="none"/>
-      <g fill="currentColor"><circle cx="4" cy="21" r="3"/><circle cx="4" cy="8" r="3"/>
-      <circle cx="17" cy="8" r="3"/><circle cx="17" cy="21" r="3"/><circle cx="30" cy="21" r="3"/></g>
-    </svg>GLC</a>
-    <nav id="spaces" aria-label="Workspaces">
-      <a href="#/model" id="build-model">Model</a><a href="#/run" id="new-run">Run</a>
-      <a href="#/series" id="series-nav">Series</a><a href="#/files" id="home">Projects</a>
+<body data-workspace="model">
+  <header>
+    <a class="brand" href="#model"><img src="studio/mark.svg" alt=""><span>GLC <small id="version"></small></span></a>
+    <nav aria-label="Workspace">
+      <a href="#model">Model</a>
+      <a href="#calculation">Calculation</a>
+      <a href="#results">Results</a>
     </nav>
-    <span id="project"></span>
-    <button id="open" class="top-button">Open</button>
-    <button id="save" class="top-button">Save</button>
-    <input id="files" hidden type="file" accept=".glcproj,.json" multiple>
+    <div class="files">
+      <button id="examples">Examples <span data-icon="down"></span></button>
+      <button id="new" title="Start a blank model and calculation"><span data-icon="plus"></span>New</button>
+      <button id="open"><span data-icon="folder"></span>Open</button>
+      <button id="save"><span data-icon="save"></span>Save<span data-icon="down"></span></button>
+      <input type="file" hidden id="file" multiple accept=".json,.glcproj,application/json">
+    </div>
+    <div class="resources">
+      <button id="units-button" aria-haspopup="dialog" title="Project units">Units</button>
+      <a href="https://github.com/jeffrau/glc/blob/main/docs/python-interface.md" target="_blank" rel="noopener" aria-label="Python API"><span>Python&nbsp;</span>API</a>
+      <a href="https://github.com/jeffrau/glc-visual" target="_blank" rel="noopener"
+         aria-label="GLC Visual on GitHub" title="GLC Visual on GitHub">
+        <img src="studio/github.svg" alt="" width="22" height="22">
+      </a>
+    </div>
   </header>
-  <div id="notice" role="alert" hidden><span></span><button aria-label="Dismiss">×</button></div>
-<section id="studio" class="viewer" hidden>
-    <section class="viewer-stage">
-      <div class="stage-head">
-        <h1 id="model-title">Model</h1>
-        <div class="buttons">
-          <span id="spatial" hidden>
-            <label><input type="checkbox" id="perspective"> Perspective</label>
-            <span class="muted">View along</span>
-            <button data-along="1" data-tex="\mathbf a"></button><button data-along="2" data-tex="\mathbf b"></button><button data-along="3" data-tex="\mathbf c"></button>
-          </span>
-          <button id="fit">Fit view</button>
+  <main id="editor-space">
+    <section class="stage" id="stage">
+      <div class="stage-head row">
+        <div class="inline heading"><h1 id="title"></h1><button class="icon" id="rename" title="Rename model" aria-label="Rename model"><span data-icon="edit"></span></button></div>
+        <div class="inline" id="camera">
+          <span class="muted">View along</span>
+          <div class="joined">
+            <button data-axis="0" title="View along a"><span data-vector="a"></span></button>
+            <button data-axis="1" title="View along b"><span data-vector="b"></span></button>
+            <button data-axis="2" title="View along c"><span data-vector="c"></span></button>
+            <button data-axis="default" aria-label="Default orientation" title="Default orientation"><span data-icon="cube"></span></button>
+          </div>
+          <button id="fit" title="Fit view (double-click)"><span data-icon="fit"></span>Fit view</button>
         </div>
+
       </div>
       <div id="scene">
-        <canvas id="crystal" aria-label="Interactive model. Select sites and bonds. Drag to orbit spatial models or pan planar models."></canvas>
-        <div id="labels"></div>
-        <canvas id="triad" width="160" height="160" aria-hidden="true"></canvas>
+        <canvas id="lattice" tabindex="0" aria-label="Model. Drag to rotate, Shift-drag to pan, scroll to zoom. Select a site or exchange to edit. Right-click for more options."></canvas>
+        <canvas id="annotations" aria-hidden="true"></canvas>
+        <div id="spin-key">
+          <canvas id="origin" title="Spin directions from a common origin" aria-label="Spin directions from a common origin"></canvas>
+          <div id="directions"></div>
+        </div>
+        <div id="hint" hidden></div>
+        <div id="tip" hidden></div>
       </div>
-      <div id="view-controls">
-        <div class="buttons">
-          <label><input type="checkbox" id="show-cell" checked> Unit cell</label>
-          <label><input type="checkbox" id="show-bonds" checked> Bonds</label>
-          <label><input type="checkbox" id="show-labels" checked> Labels</label>
-          <label>Cells <select id="repeat" aria-label="Neighbouring cells">
-            <option value="0">Central</option><option value="1">± 1</option>
-            <option value="2" selected>± 2</option><option value="3">± 3</option>
+      <div id="calc-preview" hidden></div>
+      <div id="visibility" class="row">
+        <button id="layers-button" popovertarget="layers">Layers <span data-icon="down"></span></button>
+        <div class="inline" id="layers">
+          <label><input type="checkbox" data-layer="cell" checked>Unit cell</label>
+          <label><input type="checkbox" data-layer="spins" checked>Spins</label>
+          <label id="field-toggle" hidden><input type="checkbox" data-layer="fields" checked>Fields</label>
+          <label><input type="checkbox" data-layer="bonds" checked>Bonds</label>
+          <label><input type="checkbox" data-layer="labels" checked>Labels</label>
+          <label><input type="checkbox" data-layer="sublattices" checked>Sublattices</label>
+          <label><input type="checkbox" data-layer="origin" checked>Common origin</label>
+          <label>Cells <select id="repeat">
+            <option value="0" selected>Central</option><option value="1">± 1</option><option value="2">± 2</option>
+            <option value="3">± 3</option><option value="4">± 4</option>
           </select></label>
         </div>
-        <span id="gestures"></span>
+        <div class="inline"><span id="gestures" class="muted gestures">Drag to rotate · Shift-drag to pan · Scroll to zoom</span>
+          <button class="icon" id="expand" aria-label="Expand view" title="Expand view"><span data-icon="expand"></span></button>
+        </div>
       </div>
-      <div id="model-strip"><div id="hamiltonian"></div><div id="inventory"></div></div>
     </section>
-    <aside class="viewer-side" id="work-controls">
-      <div id="model-controls">
-        <div class="side-tabs">
-          <div id="model-tabs" class="switch">
-            <button data-page="lattice-tab">Lattice</button>
-            <button data-page="sites-tab">Sites</button>
-            <button data-page="bonds-tab">Bonds</button>
-            <button data-page="parameters-tab">Parameters</button>
-            <button data-page="model-check">Check</button>
-          </div>
-        </div>
-        <div class="row" id="editor-history"><span id="draft-status" role="status">Model draft</span>
-          <div class="buttons"><button id="model-undo">Undo</button><button id="model-redo">Redo</button></div>
-        </div>
-        <div id="lattice-tab">
-          <div class="section">
-            <div class="row"><h3>Unit cell</h3><button id="blank">New blank cell</button></div>
-            <label class="row">Name <input id="model-name" maxlength="100" type="text"></label>
-            <div class="row"><span>Periodic dimensions</span>
-              <div class="switch" id="dims"><button data-d="1">1D</button><button data-d="2">2D</button><button data-d="3">3D</button></div>
-            </div>
-            <div id="vectors"></div>
-            <div id="metric" class="math-line"></div>
-          </div>
-          <div class="section">
-            <div class="row"><h3>Basis</h3><button id="quick-site">Add site</button></div>
-            <div id="basis"></div>
-          </div>
-          <details class="side-section" open><summary>Lattice library</summary>
-            <div id="library"></div>
-          </details>
-          <details class="side-section"><summary>Model files</summary>
-            <p>Load a GLC Visual model or a native spin input. Cell coordinates and exchanges stay editable.</p>
-            <div class="buttons"><button id="load-model">Open model</button><button id="save-model">Save model</button>
-            <input type="file" hidden id="model-file" accept=".json"></div>
-          </details>
-        </div>
-        <div id="sites-tab" hidden>
-          <div class="section">
-            <div class="row"><h3>Basis sites</h3><button id="add-site">Add site</button></div>
-            <div id="site-list"></div>
-            <div id="site-form"></div>
-          </div>
-          <div class="section"><h3>Uniform field</h3><div id="field"></div>
-            <p>A field on a site replaces the uniform field at that site.</p>
-          </div>
-        </div>
-        <div id="bonds-tab" hidden>
-          <div class="section">
-            <div class="row"><h3>Neighbour shells</h3><button id="more-shells">More</button></div>
-            <div id="shells"></div>
-            <label id="preview-controls" class="row" hidden>Show neighbours of <select id="preview-center"></select></label>
-            <p id="shell-help">Select a distance to isolate the complete shell. Coordination counts neighbours at each site. Links count bonds once per cell.</p>
-          </div>
-          <div class="section">
-            <div class="row"><h3>Bonds per cell</h3><button id="manual">Add bond</button></div>
-            <div id="new-bond" hidden></div>
-            <div id="bond-editor"></div>
-            <div id="bond-list"></div>
-          </div>
-        </div>
-        <div id="parameters-tab" hidden>
-          <div class="section">
-            <div class="row"><h3>Exchange parameters</h3><button id="add-parameter">Add parameter</button></div>
-            <p>Share a coupling across bonds or shells. Changing its value changes the input to the next run.</p>
-            <div id="parameters"></div>
-          </div>
-          <div id="bind-section" class="section">
-            <h3>Assign an isotropic exchange</h3>
-            <div id="bind-parameter"></div>
-            <p>This replaces the selected exchanges. Edit individual coefficient matrices in Bonds.</p>
-          </div>
-        </div>
-        <div id="model-check" hidden>
-          <h3>Hamiltonian</h3>
-          <div id="model-equation"></div>
-          <div id="validation"></div>
-          <button id="check-model">Check with GLC</button>
-          <pre id="model-report"></pre>
-        </div>
-        <p id="model-error" role="alert"></p>
-        <div class="foot row"><a href="#/files">Projects</a><a href="#/run" class="primary">Set up calculation →</a></div>
-      </div>
-      <div id="run-controls" hidden>
-        <div class="side-tabs"><div id="run-tabs" class="switch">
-          <button data-page="expansion">Expansion</button><button data-page="measures">Measure</button>
-          <button data-page="limits">Limits</button><button data-page="past">History</button>
-        </div></div>
-        <form id="run-form">
-          <fieldset id="run-options">
-            <div id="expansion">
-              <div class="section">
-                <div class="row"><h3>Calculation</h3><a href="#/model">Edit model</a></div>
-                <label class="row">Expansion <select id="kind">
-                  <option value="high_temperature">High temperature</option>
-                  <option value="ising">Ising</option><option value="high_field">High field</option>
-                  <option value="local_product">Local product</option>
-                </select></label>
-                <label class="row">Expansion order <input id="order" type="number" value="6" min="1" required></label>
-                <label class="row">Algorithm <select id="algorithm"><option value="">GLC default</option><option value="clusters">Interaction clusters</option><option value="sites">Induced sites</option></select></label>
-                <div id="reference"></div>
-              </div>
-              <div class="section"><h3>Measurements</h3><div id="measure-summary"></div><button type="button" id="edit-measure">Choose measurements</button></div>
-            </div>
-            <div id="measures" hidden>
-              <div class="section"><h3>Included in every run</h3><div id="thermal" class="row"></div></div>
-              <div class="section"><h3>Responses and correlations</h3><div id="extra-measures"></div></div>
-              <div class="section"><h3>Measurement operators</h3><p id="operator-help"></p>
-                <div id="probes"></div><div id="operator-form"></div>
-              </div>
-              <div class="section"><h3>Add an operator</h3><div id="add-probe"></div></div>
-            </div>
-            <div id="limits" hidden>
-              <div class="section"><h3>Enumeration</h3>
-                <label class="row">Maximum clusters <input id="limit" type="number" min="1" placeholder="GLC default"></label>
-                <label class="row">States per support <input id="max-states" type="number" min="1" placeholder="GLC default"></label>
-              </div>
-              <div class="section"><h3>Workspace limits</h3>
-                <label class="row">Support memory (MiB) <input type="number" id="support" min="1" max="1024" value="1024" required></label>
-                <label class="row">Local memory (MiB) <input type="number" id="local" min="1" max="1024" value="1024" required></label>
-                <p>Each limit applies to its own workspace. Browser and Python memory are additional.</p>
-              </div>
-            </div>
-            <div id="past" hidden><h3>Saved calculations</h3><div id="history"></div></div>
-          </fieldset>
-          <div class="section">
-            <p id="solver"></p>
-            <div id="cached" hidden>Matching local calculation <button type="button" id="reuse">Open saved result</button></div>
-            <div class="buttons">
-              <button id="go" class="primary" type="submit">Run</button>
-              <button id="stop" type="button" hidden>Cancel</button>
-              <button id="inspect" type="button">Inspect input</button>
-              <button id="script" type="button">Save Python</button>
-            </div>
-            <p id="run-status" role="status"></p>
-            <details id="run-output" hidden><summary>Calculation details</summary><pre id="log"></pre></details>
-          </div>
-        </form>
-      </div>
+    <div id="resize" role="separator" aria-label="Resize editor" tabindex="0" aria-orientation="vertical"></div>
+    <aside>
+      <button id="sheet-handle" type="button" aria-controls="panel" aria-label="Expand editor" aria-expanded="false"><span></span></button>
+      <div id="tabs" class="tabs"></div>
+      <div id="panel"></div>
+      <section class="minimum" id="order-tools" aria-label="Reference state" hidden></section>
+      <div id="feedback" role="status" hidden></div>
+      <div id="foot" class="row"></div>
     </aside>
-  </section>
-  <main id="start" hidden>
-    <h1 id="files-title">Projects</h1>
-    <p class="lead">Open a result from GLC, a saved project or an example. Projects are stored in this browser.</p>
-    <button id="drop">
-      <svg viewBox="0 0 32 32" width="36" height="36" aria-hidden="true">
-        <path d="M16 3v17m-7-7 7 7 7-7M4 20v7h24v-7" fill="none" stroke="currentColor" stroke-width="1.6"/>
-      </svg>
-      <strong>Choose a Result or Project File</strong>
-      <span>Drop GLC .json files or a .glcproj archive here</span>
-    </button>
-    <section id="recents" hidden><h2>Recent Projects</h2><div id="list"></div></section>
-    <section><h2>Example Results</h2>
-      <div id="examples">
-        <a class="start-card" href="#/example/square"><svg viewBox="0 0 100 78" aria-hidden="true"></svg>
-          <strong>Square Heisenberg</strong><span>Antiferromagnet · <span data-tex="S=\tfrac12"></span></span><small>High temperature · Order 9</small></a>
-        <a class="start-card" href="#/example/planar"><svg viewBox="0 0 100 78" aria-hidden="true"></svg>
-          <strong>Classical Planar</strong><span>Square ferromagnet · <span data-tex="J=-1"></span></span><small>High temperature · Order 6</small></a>
-        <a class="start-card" href="#/example/dimer"><svg viewBox="0 0 100 78" aria-hidden="true"></svg>
-          <strong>Alternating Chain</strong><span>Heisenberg dimers · <span data-tex="J_2/J_1=0.3"></span></span><small>Local product · Order 4</small></a>
-      </div>
-    </section>
-    <p class="links"><a href="benchmark.html">Benchmark</a> · <a href="https://github.com/jeffrau/glc-visual">Source</a></p>
-    <details class="privacy"><summary>Your files never leave your device</summary>
-      <p>Projects and original results are kept in this browser’s IndexedDB. Save a project file to keep a copy before clearing site data or switching devices. Include the matching .sites.json file when opening a grouped calculation.</p>
-    </details>
   </main>
-  <div class="viewer" id="results" hidden>
-    <div class="viewer-stage">
-      <div class="stage-head">
-        <h1 id="title"></h1>
-        <div role="group" aria-label="Main view" class="switch">
-          <button id="plot">Partial Sums</button><button id="table">Coefficients</button>
-        </div>
+  <main id="results-space" hidden></main>
+  <div id="status-message" role="alert" hidden></div>
+  <div id="menu" class="file-menu" popover></div>
+  <div id="context" role="menu" popover></div>
+  <dialog id="project-units" aria-labelledby="units-title">
+    <form id="units-form">
+      <div class="row"><h2 id="units-title">Project units</h2>
+        <button type="button" class="icon" aria-label="Close" data-close><span data-icon="close"></span></button></div>
+      <label class="field">Length<select name="length"></select></label>
+      <div class="row muted">Cartesian momentum<output id="units-momentum"></output></div>
+      <label class="field">Energy<select name="energy"></select></label>
+      <p class="hint">These units apply to the model and calculation inputs. Results use the saved GLC units.</p>
+      <label class="field"><span id="field-unit-label">Field B</span><select name="field" aria-label="Magnetic field"></select></label>
+      <label class="field">Angles<select name="angle"></select></label>
+      <div class="unit-preview" aria-live="polite">
+        <div class="row"><span id="unit-energy-name">Energy</span><output id="unit-energy-value"></output></div>
+        <div class="row"><span id="unit-field-name">Field</span><output id="unit-field-value"></output></div>
+        <p id="unit-convention"></p>
       </div>
-      <div id="graph">
-        <div id="plot-area"><div class="chart" aria-label="Plot. Drag a box to zoom. Middle-drag or Shift-drag to pan. On touchscreens drag to pan and pinch to zoom. Home resets."></div></div><div id="legend"></div><output id="values" hidden></output>
-        <div class="plot-help"><span>Drag to zoom · Middle-drag or Shift-drag to pan · Double-click to reset</span><span>Drag to pan · Pinch to zoom</span></div>
-        <div class="range">
-          <div id="axis-select" class="switch" role="group" aria-label="Variable"></div><select id="variable" hidden></select>
-          <label>From <input type="number" id="from" step="any"></label>
-          <label>To <input type="number" id="to" step="any"></label>
-          <button id="reset" title="Reset both axes">Reset</button>
-          <label><input type="checkbox" id="evaluate"> Evaluate</label>
-          <label id="at" hidden>At <input type="number" id="point" step="any"></label>
-        </div>
-      </div>
-      <div id="numbers" hidden>
-        <table><thead><tr><th data-tex="n"></th><th>Coefficient <span data-tex="a_n"></span></th><th>Ratio to Previous</th><th>Sign</th></tr></thead>
-          <tbody id="coefficients"></tbody>
-        </table>
-        <div class="copy"><button id="csv">Save CSV</button><button id="python">Copy Python List</button><button id="tex">Copy LaTeX Table</button><span role="status" id="copied"></span></div>
-      </div>
+      <details id="unit-model"><summary>Model scale <span id="unit-scale-value"></span></summary>
+        <label class="field">One model length<input id="model-scale" autocomplete="off" spellcheck="false"></label>
+        <p class="hint">Editing this value changes the physical size of the draft and its reciprocal lattice.</p>
+      </details>
+      <p id="unit-error" class="error" role="alert" hidden></p>
+      <div class="row"><button type="button" data-close>Cancel</button><button class="primary" id="apply-units">Apply</button></div>
+    </form>
+  </dialog>
+  <dialog id="library" aria-labelledby="library-heading">
+    <div class="row">
+      <h2 id="library-heading">Examples</h2>
+      <div class="inline"><button id="blank"><span data-icon="plus"></span>Blank unit cell</button>
+        <button class="icon" aria-label="Close" data-close><span data-icon="close"></span></button></div>
     </div>
-    <aside class="viewer-side">
-      <div class="side-tabs">
-        <div class="side-pages switch" role="tablist" aria-label="Result views">
-          <button role="tab" id="series" aria-controls="browse" class="active">Series</button>
-          <button role="tab" id="figure" aria-controls="format">Figure</button>
-        </div>
-      </div>
-      <div id="browse" role="tabpanel">
-        <details class="side-section" open><summary>Result</summary>
-          <select id="result" aria-label="Result"></select>
-          <dl id="facts"></dl>
-          <p id="free-note" hidden>Coefficients start at <span data-tex="\beta^{-1}"></span>. The order shown on each curve is the truncation order of <span data-tex="\ln Z"></span>.</p>
-          <button id="restore-model" hidden>Open model for editing</button>
-          <div class="buttons"><button id="download">Save Result</button><button id="map" hidden>Site Map</button><button id="remove">Delete</button></div>
-          <p id="missing-map" hidden>Include the matching .sites.json file when opening this result to keep physical site assignments.</p>
-        </details>
-        <details class="side-section" open><summary>Series</summary>
-          <div id="per" role="group" aria-label="Normalization" class="switch">
-            <button id="site">Per Site</button><button id="cell">Per Cell</button>
-          </div>
-          <nav id="tree" aria-label="Available series"></nav>
-        </details>
-        <details id="analysis" class="side-section"><summary>Padé table</summary>
-          <p id="free-fit" hidden>Fits use <span data-tex="\ln Z"></span>. The table and curves show the corresponding free energy or its logarithmic derivative.</p>
-          <div class="buttons">
-            <select id="method" aria-label="Approximant"><option value="pade">Padé</option><option value="dlog">Dlog-Padé</option></select>
-            <label>Max degree <input type="number" id="degree" min="1" max="12" value="6" required></label>
-          </div>
-          <p id="fit-status" role="status"></p>
-          <div id="fit-box"><table id="fits" aria-label="Padé table"></table></div>
-          <p id="reason"></p>
-          <div class="buttons">
-            <button id="all-fits">All Eligible</button><button id="clear-fits">Partial Sums</button>
-            <button id="fit-download">Save Table</button>
-          </div>
-          <p id="spread"></p>
-          <p>Click a value to plot its curve. Struck values are ineligible. Select any rejection to see the reason.</p>
-        </details>
-        <details class="side-section"><summary>Diagnostics</summary><div id="metadata"></div></details>
-        <details class="side-section"><summary>Project</summary>
-          <label>Name <input type="text" id="rename" maxlength="160"></label>
-          <div class="buttons"><button id="undo">Undo</button><button id="redo">Redo</button></div>
-          <p id="saved" role="status"></p>
-        </details>
-      </div>
-      <div id="format" role="tabpanel" hidden>
-        <details class="side-section" open><summary>Page Layout</summary>
-          <label>Size <select id="preset">
-            <option value="journal-single">Single column</option>
-            <option value="journal-double">Double column</option>
-            <option value="slide">Slide</option><option value="screen">Screen</option>
-          </select></label>
-          <p id="dimensions"></p>
-          <div class="buttons">
-            <label><input type="checkbox" id="grid"> Grid</label>
-            <label><input type="checkbox" id="key"> Legend</label>
-            <select id="corner" aria-label="Legend position"><option value="auto">Auto</option><option value="left">Left</option><option value="right">Right</option></select>
-          </div>
-        </details>
-        <details class="side-section" open><summary>Curves</summary>
-          <label>Palette <select id="palette"><option value="contrast">High contrast</option><option value="accessible">Okabe–Ito</option><option value="blues">Blues</option><option value="ink">Graphite</option></select></label>
-          <div id="curve-colors"></div>
-        </details>
-        <details class="side-section" open><summary>Labels</summary>
-          <label>Horizontal axis <input type="text" id="x" maxlength="160" spellcheck="false"></label>
-          <label>Vertical axis <input type="text" id="y" maxlength="160" spellcheck="false"></label>
-          <label>Annotation <input type="text" id="note" maxlength="160" spellcheck="false" placeholder="Optional"></label>
-          <p>Use dollar signs around math. Press Enter to apply.</p>
-        </details>
-        <details class="side-section" id="compare"><summary>Compare with Data</summary>
-          <p>Import <span data-tex="x,y"></span>, optionally followed by <span data-tex="\Delta y"></span> or <span data-tex="\Delta x,\Delta y"></span> in the same units.</p>
-          <input type="file" accept=".csv,.tsv,.txt" aria-label="Comparison data" id="points">
-          <p id="point-summary"></p><button id="clear-data" hidden>Remove Data</button>
-        </details>
-        <details class="side-section" open><summary>Export Figure</summary>
-          <div class="buttons">
-            <button id="save-SVG">SVG</button><button id="save-PDF">PDF</button>
-            <button id="save-PNG">PNG</button><button id="save-TIFF">TIFF</button>
-            <button id="save-script">Python</button>
-            <select id="dpi" aria-label="Raster resolution"><option value="300">300 dpi</option><option value="600">600 dpi</option></select>
-          </div>
-        </details>
-        <details class="side-section"><summary>Plot Controls</summary>
-          <p>Drag a rectangle to zoom both axes. Shift-drag to pan. Double-click the plot to reset or an axis title to edit it. With the plot focused, use + and − to zoom, the arrow keys to pan and Home to reset.</p>
-        </details>
-      </div>
-
-    </aside>
-  </div>
+    <div class="tabs library-tabs">
+      <button id="models-tab" aria-controls="models" aria-pressed="true">Spin models</button>
+      <button id="lattices-tab" aria-controls="templates" aria-pressed="false">Starting lattices</button>
+    </div>
+    <div id="models">
+      <div id="example-list"></div>
+      <details id="sources"><summary>Parameters and references</summary></details>
+    </div>
+    <div id="templates" hidden></div>
+  </dialog>
+  <dialog id="rename-dialog">
+    <form id="rename-form">
+      <label for="model-name"><b>Model name</b></label>
+      <input type="text" id="model-name" required>
+      <div class="inline"><button type="button" data-close>Cancel</button><button class="primary">Rename</button></div>
+    </form>
+  </dialog>
+  <dialog id="placement" aria-labelledby="place-title">
+    <div class="row"><h2 id="place-title"></h2><button class="icon" data-close aria-label="Close"><span data-icon="close"></span></button></div>
+    <p class="hint" id="place-help"></p>
+    <svg id="place-grid" viewBox="0 0 500 360" tabindex="0" aria-label="Position in the unit cell. Click or use arrow keys."></svg>
+    <div class="row">
+      <label>Snap <select id="snap"><option>1/2</option><option>1/3</option><option>1/4</option><option>1/6</option><option selected>1/12</option><option>1/24</option><option>Off</option></select></label>
+      <output id="place-coords"></output>
+      <button id="apply-place" class="primary">Apply</button>
+    </div>
+    <p id="place-error" role="alert" class="error"></p>
+  </dialog>
 </body>
 </html>

@@ -1872,12 +1872,20 @@
   "max_invariant_components": 4,
   "max_support_order": 4,
   "model": "Alternating Heisenberg chain",
+  "occupation_bound": {
+    "applied": false,
+    "max_vertices": 5,
+    "reason": "requires unmarked excitation matrices",
+    "rejected_extensions": 0,
+    "skipped_graphs": 0
+  },
   "peak_batch_dense_workspace_estimate": 1393512,
   "phase_seconds": {
-    "total": 0.017776704
+    "total": 0.0192959
   },
   "physical_spins_per_cell": 2,
   "pruned_bridge_clusters": 0,
+  "pruned_endpoint_clusters": 0,
   "rejected_bridge_extensions": 0,
   "removed_source_rows": 44,
   "response_clusters": 15,
@@ -1922,7 +1930,7 @@
     }
   },
   "sites_per_cell": 2,
-  "software_version": "0.31.0",
+  "software_version": "0.32.1",
   "sparse_wave_solves": 2,
   "sparse_waves": true,
   "vacuum_bridge_bound": false,

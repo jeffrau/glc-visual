@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/*.test.mjs",
+    "test": "node --test tests/*.test.mjs tests/symmetry.cjs",
     "benchmark": "node tools/benchmark.mjs",
     "test:browsers": "node tools/browsers.mjs",
     "dev": "node tools/serve.mjs",

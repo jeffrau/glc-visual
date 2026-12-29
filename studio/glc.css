@@ -1,0 +1,23 @@
+/* GLC additions to the Studio layout. */
+.spin-properties {display:grid;gap:10px}
+#order-tools:not([hidden]) {display:grid;gap:8px;padding-block:10px;border-top:1px solid var(--line)}
+#example-list svg {width:29%;height:auto;flex:none;border:1px solid var(--line);border-radius:3px}
+#status-message {position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:95;
+  font-size:14px;color:white;background:#8a3027;box-shadow:0 2px 12px #0002;
+  padding:12px 16px;max-width:90vw;border-radius:6px;overflow-wrap:anywhere}
+@media(max-width:660px) {#example-list svg {max-width:120px}}
+.parameter-row {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto auto;gap:6px;align-items:center}
+.parameter-row input {width:100%;min-width:0}
+.tensor-view.matrix>span {text-align:center;padding:4px 0}
+@media(max-width:850px) and (max-height:875px) {
+  main.with-sheet:not(.expanded):has(aside:not([data-height=peek])) #calc-preview {display:none}
+}
+@media(max-width:850px) and (max-height:920px) {
+  main.with-sheet:not(.expanded):has(aside:not([data-height=peek])) #scene {flex-basis:85px;min-height:85px}
+}
+.reference-direction {flex-wrap:wrap}
+.reference-direction .inline {margin-left:auto}
+.reference-direction [data-act=editDirection] {max-width:100%;overflow:auto;justify-content:start}
+.reference-direction [data-act=editDirection]>span:first-child {max-width:8em;overflow:hidden;text-overflow:ellipsis;flex:none}
+#panel .tensor-fields .field>input.num {flex:auto;min-width:0;width:0}
+#panel .tensor-fields .field>input.num:not(:focus) {font-size:14px}

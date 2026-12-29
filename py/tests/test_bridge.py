@@ -104,6 +104,32 @@ class BridgeTests(unittest.TestCase):
         r = self.solve(example("planar"))
         self.assertEqual(r.susceptibility("x").coefficients[:3], (0, .5, 1))
 
+    def test_single_ion_tensor(self):
+        # One isolated spin gives E = <H> - beta Var(H) + ... at infinite
+        # temperature. Test Sz² and Sx Sy + Sy Sx, including the factor of two.
+        tensors = ([[0, 0, 0], [0, 0, 0], [0, 0, 1]],
+                   [[0, 1, 0], [1, 0, 0], [0, 0, 0]])
+        # Uniform traces for quantum spins and unit-sphere moments for classical spins.
+        cases = [
+            (dict(kind="spin", spin="1/2"), ((1/4, 0), (0, 0))),
+            (dict(kind="spin", spin="1"), ((2/3, 2/9), (0, 2/3))),
+            (dict(kind="spin", spin="5/2"), ((35/12, 56/9), (0, 56/3))),
+            (dict(kind="classical_heisenberg"), ((1/3, 4/45), (0, 4/15))),
+            (dict(kind="classical_planar"), ((0, 0), (0, 1/2))),
+            (dict(kind="classical_ising"), ((1, 0), (0, 0))),
+        ]
+        for spin, moments in cases:
+            for tensor, (mean, variance) in zip(tensors, moments, strict=True):
+                with self.subTest(spin=spin, tensor=tensor):
+                    site = dict(spin, id="a", position=[0], anisotropy=tensor)
+                    model = dict(schema=1, id="ion", name="single ion", cell=dict(vectors=[[1]]),
+                                 sites=[site], bonds=[])
+                    r = self.solve(dict(schema=1, id="single", model="ion", modelSnapshot=model,
+                                        expansion=dict(kind="high_temperature", order=3)))
+                    self.assertAlmostEqual(r.energy.coefficients[0], mean, places=12)
+                    self.assertAlmostEqual(r.energy.coefficients[1], -variance, places=12)
+                    self.assertAlmostEqual(r.heat_capacity().coefficients[2], variance, places=12)
+
     def test_grouped(self):
         saved = bridge.run(example("dimer"))
         r = bridge.load(saved["text"], saved["sitesText"])

@@ -2,47 +2,48 @@
 
 **NO CI OR GITHUB ACTIONS. Run all builds and tests locally. Keep the website at the root of `main`.**
 
-[Open GLC Visual](https://jeffrau.github.io/glc-visual/)
+[Open GLC Visual](https://jeffrau.github.io/glc-visual/) · [Browser benchmark](https://jeffrau.github.io/glc-visual/benchmark.html)
 
-A static browser interface for [General Linked Cluster](https://github.com/jeffrau/glc). The Series workspace opens saved GLC results directly. Run and Padé use the real Python package in a Web Worker with Pyodide. No account, server-side computation or analytics are involved.
+Build a spin model, plan a linked-cluster calculation and explore the resulting series or dispersion. Calculations and Padé analysis use [GLC](https://github.com/jeffrau/glc) in a local Web Worker through Pyodide. No account, remote computation or analytics are involved.
 
 ## Serving the site
 
-The repository root on `main` is the website. Serve it over HTTPS or run `node tools/serve.mjs` and open [localhost](http://127.0.0.1:8000/). No package installation or build is needed to use the site. The prebuilt GLC wheel, browser modules and fonts are included. Pyodide and MathJax load from jsDelivr on demand.
+The repository root on `main` is the website. Serve it over HTTPS or run `node tools/serve.mjs` and open [localhost](http://127.0.0.1:8000/). The site includes the GLC wheel, symmetry module, math renderers and fonts. A plain static host loads the pinned Pyodide runtime from jsDelivr on demand. The development server uses local Pyodide when installed.
 
-`index.html` works at the domain root or under a path such as `/glc-visual/`. Keep `.nojekyll` with the site so static hosts that support it preserve Python files such as `__init__.py`. GitHub Pages serves these files directly from `main` at `/(root)`. Publishing needs no custom workflow or separate branch.
+Keep `.nojekyll` with the site so that Python files such as `__init__.py` survive static hosting. GitHub Pages uses `main` at `/(root)`. The site also works under a path such as `/glc-visual/`.
 
-## Workspaces
+## Model
 
-**Model** opens with a honeycomb example on first use and restores the last draft afterwards. Start from a blank cell, choose one of twelve lattices, or load a model from a file. Edit the three cell vectors, the number of periodic directions and the basis. Enter fractions or arithmetic expressions directly. Choose fractional or Cartesian positions in Sites. Set quantum or classical spins, moment tensors, fields and local product groups.
+The first draft is a honeycomb antiferromagnet. **New** starts a blank unit cell. **Examples** offers 12 starting lattices and 16 models with editable calculation plans. **Open** also reads a Swim Studio model, retaining crystal constraints, exchange tensors, fields and directions. Its spin-wave plan is replaced by a thermal GLC plan.
 
-Drag a planar model to pan. Drag a three-dimensional model to orbit, hold Shift to pan and scroll to zoom. Select a sphere to edit a site or a cylinder to edit a bond. In Bonds, click a distance to inspect a complete neighbour shell around a site. Coordination counts neighbours of that site. Links count distinct undirected bonds per primitive cell. The checkbox applies the shell to the model.
+- **Lattice** edits vectors, basis positions, global or local fields, open edges and supercells. Choose unconstrained entry or fit a layer or space group. Use fractions and arithmetic in numeric fields. Preview changes before applying a supercell. The Cells control changes only the displayed repetitions.
+- **Sites** edits positions, moment frames, local axes, single-ion tensors and spin spaces. Use a positive integer or half-integer quantum spin for all sites or override it by site or orbit. Classical Heisenberg, planar and Ising variables have unit length. A planar normal or Ising axis belongs to the spin space.
+- **Exchanges** edits a single translated bond, a shell or an orbit. Enter scalar, component or full tensor values. In an unconstrained model, use **Shared parameters** to add an energy times a coefficient matrix to several exchanges. **Use current values** replaces a formula with its evaluated tensor.
+- **Reference** selects the thermal trace, Ising axes or a high-field expansion. For high field, use the physical onsite terms or independent spin-space reference fields. Choosing **None** leaves stored directions available for later editing and omits them from thermal requests.
 
-Choose Add bond and click two sites, including translated copies, or type their cell shift. Edit a full real exchange matrix in the stored direction. Reverse transposes every matrix. In Parameters, assign a shared isotropic exchange to one bond or a whole shell. Bonds can also carry a constant matrix plus a sum of parameter-weighted matrices. Use Check to review the evaluated matrices and send the input to GLC. Save model downloads an editable `.model.json` file.
+Select spheres and bonds to edit them. Drag a planar view to pan, or drag a spatial view to rotate and Shift-drag to pan. Use the wheel or pinch to zoom. The desktop divider resizes the editor. On narrow screens tap a tab or drag the handle to resize the sheet.
 
-**Run** keeps the same lattice in view. Choose a high-temperature, high-field, Ising or local-product expansion. Set the order and reference, choose measurements, and set enumeration and memory limits. Inspect input shows the request GLC will receive. Save Python exports the calculation for native use. Run opens the result in a new local project. History lists completed calculations. Open saved result reuses a matching input at the same solver revision.
+## Calculation
 
-In **Measure**, each operator has an editable name and a live formula. For spin projections and magnetic moments, choose a direction and select sites or enter weights. For bond correlations, choose a tensor and the bonds it acts on. Bond energy uses the exchange already in the model. For a general on-site observable, edit the upper triangle of a Hermitian matrix at each quantum site. This editor supports local dimensions up to 32.
+Choose **Plan calculation** to keep the lattice in view while editing **Expansion**, **Measurements** and **Solver**. Inspect input shows GLC’s description and native request. **Save Python** exports a standalone calculation for a matching native installation. **Run** starts a worker. **Stop** terminates it. **Open saved** becomes available when the calculation input and solver build match a completed run.
 
-For thermal runs, choose means alone or add all, diagonal or selected susceptibility pairs. Equal-time covariances take a list of momenta. The other expansions offer an expectation, a static response, excitations and a dynamical structure factor, subject to GLC's restrictions for each expansion.
+Define spin or moment projections with site weights, bond energies, tensor correlations or Hermitian onsite operators. The matrix editor supports site dimensions up to 32. Thermal runs support expectations, all or selected susceptibility pairs and equal-time covariances. Reference expansions can request expectations, static response, excitations and dynamical structure factors subject to GLC’s restrictions. Enter momenta or choose symmetry points and reorder the path by dragging or keyboard.
 
-**Series** opens results from Run, a dropped GLC result file or a saved project. Inspect coefficients, compare partial sums, change site or cell normalization, or expand Diagnostics. Open model for editing restores the model and calculation options saved with an app run. For imported results, editable inputs depend on the native model data available. Open inside a project adds another result. For grouped calculations, select the companion `<result>.json.sites.json` together with the result.
+## Results
 
-Thermal plots open on $T$. Use the $T$ and $\beta$ buttons beneath the plot to switch axes. The plot keeps $\beta$ nonnegative and excludes zero where the function is singular. Free Energy is derived from the log partition function, with the leading Laurent coefficient at order −1. Curve labels show the truncation order of the original series. Free-energy Padé curves and tables transform fits of the log partition function. The original result file is unchanged.
+**History** reopens a stored result without replacing the draft. **Edit calculation** restores the saved inputs. **Compare** shows two results and links compatible plots. **Run details** includes solver diagnostics. Open a native result from disk or drop it onto the page. Select a companion `.json.sites.json` alongside a grouped result. The editor currently constructs individual spins. Grouped dimers, trimers, general local systems and NLCE remain outside this builder.
 
-Expand Padé table to start the analysis worker. Drag the marker or step with its arrow keys. Choose cells to plot fits. Dlog-Padé plots the logarithmic derivative. Save Table includes rejection reasons. Spread among fits is not a statistical uncertainty.
+Thermal plots open on $T$. Switch to $\beta$ beneath the series selector. Thermal ranges exclude negative $\beta$ and singular endpoints. The free energy is derived from the original log partition series, with its first Laurent power at −1. Studio inputs use meV and Å internally. Display preferences change the inputs’ presentation. Thermal plots for new Studio runs use energy units with $k_B=1$.
 
-Drag a rectangle over the plot to zoom both axes. Hold the middle mouse button or Shift while dragging to pan. On a touch screen, pan with one finger and pinch with two. Double-click or use Reset to restore the initial range. Evaluate moves a marker across the curves. Use the Figure tab to choose a palette, override individual curve colours and set size, legend, grid and labels. Use dollar signs around math. Compare with Data accepts numeric CSV files with columns x,y, optional Δy or both Δx and Δy. Data hide automatically when you change the horizontal variable. SVG and PDF embed STIX 2 glyphs as paths. PNG and TIFF support 300 and 600 dpi. Figure settings are stored separately per series. The exported Matplotlib script takes the saved result path as its first argument.
+Drag a rectangle to zoom, middle-drag or Shift-drag to pan, or use one finger to pan and two to pinch. Reset restores the initial range. The marker links curves to numerical values and approximants. Select Padé cells to plot fits or inspect rejections. Dlog-Padé displays the logarithmic derivative. Spread among fits is not a statistical uncertainty.
 
-**Projects** lists recent projects and three examples. The draft model is kept in local storage. Original result files, run snapshots and figure settings stay in IndexedDB. Save project exports a compressed `.glcproj` archive. Reopening an archive creates an independent local copy. Clearing site data removes local copies.
+**Figure** edits the palette, individual lines, labels, grid, legend and size. Use dollar signs around math. Add numeric CSV data with columns x,y and optional Δy or Δx,Δy. Export SVG, PDF, PNG, TIFF, plot code, the original GLC result or a compressed `.glcproj` archive. The plot script takes the saved GLC result path as its first argument.
 
-Structure-file import, symmetry reduction, parameter sweeps, NLCE and full offline operation remain future work.
-
-**Browser benchmark.** Check the square Heisenberg antiferromagnet, classical planar ferromagnet and alternating chain, exercise a solver limit, and time orders 6, 8 and 9. Downloadable results are the original files written by `glc.Result.save`. Keep the chain's site map beside its result.
+The header’s **Save** acts on the draft. **Export** in Results acts on the selected run. The draft uses local storage. Completed results, input snapshots and figure settings use IndexedDB in this browser and origin. Opening an archive creates an independent copy. Export anything you need to keep before clearing site data.
 
 ## Local development
 
-Use Node.js 22 or newer. Run `npm ci --ignore-scripts` and `npm run dev` to use local Pyodide and MathJax packages. Edit the site directly. Ordinary changes need no build. After updating KaTeX, STIX Two Text or Three.js, run `node tools/vendor.mjs` and review the changes in `vendor/`. The optional `npm run build` creates a standalone copy in `dist/`.
+Use Node.js 22 or newer. Run `npm ci --ignore-scripts` and `npm run dev`. Ordinary changes need no build. Refresh local browser dependencies with `node tools/vendor.mjs`. See [Swim Studio imports](SWIM-SYNC.md) before updating editor files or fonts. The [shared crystal-symmetry library](SWIM-SYNC.md#shared-crystal-symmetry) is pinned separately. Run `tools/build-symmetry.sh` for an offline rebuild of its browser adapter. The optional `npm run build` creates a standalone copy in `dist/`.
 
 ### Updating the solver
 
@@ -65,11 +66,12 @@ npm test
 npm run benchmark
 npx playwright install --with-deps chromium firefox webkit
 npm run test:browsers
-node tools/series-page.mjs
 node tools/interactive.mjs
+node tools/calculation-page.mjs
+node tools/series-page.mjs
 npm run build
 ```
 
-With a matching native GLC installed, run `PYTHONPATH=py python -m pytest -q py/tests` and `PYTHONPATH=py python tools/native-benchmark.py`. For additional upstream tests set `GLC_REPO` to a clone containing the pinned revision and run `node tools/upstream.mjs`. That check downloads pytest into the Pyodide package cache.
+With a matching native GLC installed, run `PYTHONPATH=py python -m pytest -q py/tests` and `PYTHONPATH=py python tools/native-benchmark.py`. For additional upstream tests set `GLC_REPO` to a clone containing the pinned revision and run `node tools/upstream.mjs`. That check loads pytest and NumPy into the Pyodide package cache.
 
 [Build and timings](docs/WHEEL.md) · [Worker protocol](docs/PROTOCOL.md) · [Source differences](docs/DEVIATIONS.md) · [Vista credits](VISTA-SYNC.md) · [MIT license](LICENSE)

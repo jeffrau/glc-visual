@@ -1,0 +1,56 @@
+/* Studio's existing block, field, matrix, tab and action styles also
+   apply to Calculation. These rules are specific to its live preview. */
+#calc-preview {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  border-top:1px solid var(--line); padding:10px 0; min-height:48px;
+}
+#calc-preview .muted {white-space:nowrap}
+.calc-formula,.calc-equation {min-width:0;overflow:auto;scrollbar-width:thin;padding:3px 0}
+.calc-equation {text-align:center;margin-top:10px}
+.calc-list {margin-top:9px}
+.calc-list .line-item {padding-block:5px}
+.calc-probe .calc-formula {margin-left:auto}
+.calc-probe>span:first-child {flex-shrink:0;font-size:14px}
+.calc-probe .ico,.calc-list .ico {flex:none;color:var(--muted)}
+.calc-check {display:flex;gap:8px;align-items:center;padding:5px 0;margin-top:5px}
+.calc-check input {margin-left:1px}
+.calc-add {border-block:1px solid var(--line);margin-top:8px}
+.calc-add .line-item {min-height:39px}
+.calc-pairs,.calc-weights {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
+.calc-pairs .calc-check {overflow:auto;scrollbar-width:thin}
+.calc-weights .field input.num {max-width:56%}
+.calc-chips {flex-wrap:wrap}
+.calc-bonds,.calc-reference,.calc-onsite {
+  max-height:clamp(144px,24dvh,300px);overflow:auto;scrollbar-width:thin;
+  margin-top:9px;padding-right:4px;
+}
+.calc-bonds label {border-top:1px solid var(--line);padding-block:7px}
+.calc-bonds small {margin-left:auto}
+.calc-reference>div,.calc-onsite>div {display:flex;align-items:center;gap:8px;margin-top:4px}
+.calc-reference>div>:first-child {flex:1;min-width:42px}
+.calc-reference>div>span:nth-child(2) {min-width:0;overflow:auto;scrollbar-width:thin;padding-block:3px}
+.calc-reference>div:has(>input.num) input.num,.calc-reference:has(input) .muted>.katex {width:23%;text-align:center;flex:none}
+.calc-onsite>div {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center}
+.calc-momentum {text-align:center}
+#calc-report pre {font:13px/1.5 ui-monospace,monospace;max-height:35dvh;overflow:auto;scrollbar-width:thin;background:var(--shelf);border-radius:5px;padding:10px;margin:7px 0}
+#calc-report .hint {margin-top:12px}
+body[data-workspace=calculation] #feedback {max-height:19dvh;overflow:auto}
+body[data-workspace=calculation] #panel input[aria-invalid=true] {border-color:var(--error)}
+body[data-workspace=calculation] #panel .block:has(.calc-inspect) {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+body[data-workspace=calculation] #panel .block:has(.calc-inspect)>.row {margin:0}
+#calc-report {width:100%}
+@container (max-width:350px) {
+  .calc-probe {flex-wrap:wrap;gap:0 6px}
+  .calc-probe .calc-formula {order:3;flex-basis:100%}
+  .calc-probe>span:first-child {flex-shrink:1}
+  .calc-weights,.calc-pairs {grid-template-columns:1fr}
+  body[data-workspace=calculation] #panel select {font-size:14px}
+}
+@media (max-width:850px) {
+  #calc-preview {justify-content:center;font-size:14px;min-height:40px;padding:6px 0}
+  #calc-preview .muted {display:none}
+}
+@media (max-width:410px) {
+  body[data-workspace=calculation] #foot:has(#calc-reuse:not([hidden])) button {font-size:13px;padding-inline:6px}
+  body[data-workspace=calculation] #tabs button {font-size:14px;padding-inline:2px;flex:1 1 auto}
+}

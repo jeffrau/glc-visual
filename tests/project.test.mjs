@@ -87,12 +87,15 @@ test('partial sums, ratios at zeros and ticks', () => {
   assert.deepEqual(ticks(-.51, .51), [-.5, -.25, 0, .25, .5]);
 });
 
-test('interface colors use Vista tokens', async () => {
-  const css = await read('style.css');
-  const ui = css.slice(css.indexOf('* { box-sizing')) + await read('series.css');
-  assert.doesNotMatch(ui, /#[0-9a-f]{6}\b|rgba?\(/i);
-  for (const [, name] of ui.matchAll(/var\((--[\w-]+)/g)) {
-    if (name !== '--sheet-room') assert.ok(css.includes(name + ':'), name);
+test('all workspace additions use defined Studio variables', async () => {
+  const base=await read('studio/style.css');
+  const html=await read('index.html');
+  for (const file of ['studio/glc.css','calculation.css','results.css']) {
+    assert.ok(html.includes('href="'+file+'"'));
+    const css=await read(file);
+    for (const [,name] of css.matchAll(/var\((--[\w-]+)/g)) {
+      assert.ok((base+css).includes(name+':'),name);
+    }
   }
 });
 

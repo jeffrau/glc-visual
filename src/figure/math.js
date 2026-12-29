@@ -1,16 +1,13 @@
-import { localPackages } from '../packages.js';
 // Load STIX 2 and TeX only for figures. TeX is never run on the page itself.
 let startup;
 const labels = new Map();
 async function load() {
-  const path = name => localPackages ? new URL('node_modules/' + name, document.baseURI).href
-    : 'https://cdn.jsdelivr.net/npm/' + name + '@4.1.3';
-  const font = path('@mathjax/mathjax-stix2-font');
+  const font = new URL('vendor/mathjax', document.baseURI).href;
   window.MathJax = {
-    loader: { paths: { mathjax: path('mathjax'), 'mathjax-stix2': font },
+    loader: { paths: { mathjax: font, 'mathjax-stix2': font },
       load: ['[tex]/boldsymbol', '[tex]/braket', '[tex]/textmacros'] },
     startup: { typeset: false },
-    options: { enableMenu: false },
+    options: { enableMenu: false, enableEnrichment: false, enableSpeech: false, enableBraille: false, enableExplorer: false },
     tex: { packages: ['base', 'ams', 'boldsymbol', 'braket', 'textmacros'],
       formatError: (_, error) => { throw error; } },
     svg: { fontCache: 'none', blacker: 3 }

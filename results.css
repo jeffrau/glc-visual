@@ -1,0 +1,225 @@
+/* Swim Studio result layout, with a linked series table and approximants. */
+#results-space[hidden] {display:none}
+#results-space {
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+  min-height:0;
+  overflow:auto;
+}
+#results-space .r-box {
+  display:flex;
+  flex-direction:column;
+  min-width:0;
+  min-height:0;
+  padding:0 var(--gutter);
+  background:white;
+  border:1px solid #d7dade;
+  border-radius:7px;
+  box-shadow:0 1px 2px #10182806;
+}
+#results-space .r-view {
+  display:grid;
+  flex:1 0 auto;
+  grid-template-rows:minmax(min-content,1fr) clamp(255px,33dvh,440px);
+  min-width:0;
+  gap:12px;
+}
+#results-space .r-heading,
+#results-space .r-actions,
+#results-space .r-name,
+#results-space .r-tools,
+#results-space .r-subtitle,
+#results-space .r-facts,
+#results-space .r-options > div,
+#results-space .r-under,
+#results-space .r-under > div,
+#results-space .r-under output,
+#results-space .r-legend,
+#results-space .r-fits,
+#results-space .r-copy,
+#results-space .r-momentum,
+#results-space [data-result=curve-colors] {
+  display:flex;align-items:center;flex-wrap:wrap;gap:8px;
+}
+#results-space .r-heading {justify-content:space-between;gap:7px 20px;padding:12px 0 4px}
+#results-space .r-actions {gap:6px;margin-left:auto}
+#results-space .r-actions button {font-size:14px;padding:4px 10px;min-height:32px}
+#results-space .r-overview {flex:1 1 280px;min-width:0}
+#results-space .r-name {gap:2px 14px;align-items:baseline;margin-bottom:3px;overflow-wrap:anywhere}
+#results-space .r-subtitle {gap:2px 14px;font-size:14px;color:var(--muted)}
+#results-space .r-subtitle summary {display:inline-flex;align-items:center;gap:4px;list-style:none}
+#results-space .r-subtitle summary::-webkit-details-marker {display:none}
+#results-space .r-subtitle .ico {width:14px;height:14px}
+#results-space .r-subtitle [open] .ico {transform:rotate(180deg)}
+#results-space .r-diagnostics {padding:6px 0;font-size:14px;overflow:auto;max-height:250px;columns:3 240px}
+#results-space .r-diagnostics details {break-inside:avoid}
+#results-space .r-diagnostics details[open] {column-span:all}
+#results-space .r-diagnostics pre {margin:4px 0;padding:8px;max-height:230px;background:var(--subtle);overflow:auto}
+#results-space .r-facts {gap:4px 16px;padding-bottom:6px;column-span:all}
+#results-space .r-top {display:flex;flex-direction:column;flex:1;min-width:0}
+#results-space .r-tools {padding:10px 0 12px;border-bottom:1px solid var(--line)}
+#results-space .r-tools select {max-width:min(330px,100%)}
+#results-space .r-legend {gap:2px}
+#results-space .r-legend button {background:none;border:none;padding:2px 8px;gap:5px}
+#results-space .r-legend button:hover {background:var(--subtle)}
+#results-space .r-legend button[aria-pressed=false] {opacity:.42;text-decoration:line-through}
+#results-space [data-result=reset] {margin-left:auto}
+#results-space [data-result=figure][aria-expanded=true] {background:var(--selected);border-color:var(--ink)}
+#results-space .r-options {padding-block:9px;border-bottom:1px solid var(--line)}
+#results-space .r-options > div {gap:6px 14px}
+#results-space .r-options > div + div {margin-top:7px}
+#results-space .r-options input[type=text] {width:156px}
+#results-space .r-options input[type=file] {width:200px;font-size:14px}
+#results-space [data-result=curve-colors] input {height:26px;width:31px;padding:0}
+#results-space label {display:inline-flex;align-items:center;gap:6px;min-width:0}
+#results-space .r-tools input[type=number] {width:74px}
+#results-space .r-under {justify-content:space-between;border-top:1px solid var(--line);padding:8px 0;gap:4px 10px}
+#results-space .r-under, #results-space .r-options {font-size:14px}
+#results-space .r-under > div {gap:6px 12px}
+#results-space .r-under input[type=number] {width:92px;min-height:28px}
+#results-space .r-under output {gap:4px 18px;font-size:15px}
+#results-space .r-under output > span {white-space:nowrap}
+#results-space .chart {
+  position:relative;touch-action:none;user-select:none;
+  cursor:crosshair;min-height:226px;flex:1 0 226px;
+}
+#results-space .chart:focus-visible {outline:2px solid var(--border)}
+#results-space .chart[aria-busy=true]:not(:has(>svg))::before {
+  content:'Preparing figure…';position:absolute;inset:45% 0;text-align:center;color:var(--muted);
+}
+#results-space .chart > svg {position:absolute;inset:0;width:100%;height:100%;display:block}
+#results-space .chart [data-label] {cursor:text}
+#results-space .chart.panning, #results-space .chart.panning * {cursor:grabbing}
+#results-space .viewer-tip, #results-space .zoom-box {position:absolute;pointer-events:none}
+#results-space .viewer-tip {
+  bottom:2px;right:12px;max-width:100%;overflow:hidden;white-space:nowrap;
+  padding:1px 5px;font-size:14px;background:#fffe;border-radius:3px;
+}
+#results-space .zoom-box {background:#125dba18;border:1px solid #145cc2}
+#results-space .chart .marker {
+  position:absolute;background:none;border:0;width:24px;padding:0;margin-left:-12px;cursor:ew-resize;touch-action:none;
+}
+#results-space .marker::before {content:"";position:absolute;top:0;bottom:0;border-left:1px dashed #b62321;left:50%}
+#results-space .marker::after {
+  content:"";position:absolute;left:6px;top:-10px;width:0;height:0;
+  border-top:9px solid #b62321;border-inline:6px solid transparent;
+}
+#results-space .r-bottom {
+  display:grid;gap:12px;
+  grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);
+  min-height:0;min-width:0;
+}
+#results-space .r-bottom .r-box > .row {
+  min-height:43px;padding:7px 0;flex-wrap:wrap;
+  border-bottom:1px solid var(--line);
+}
+#results-space .r-bottom .inline {font-size:14px;flex-wrap:wrap}
+#results-space .r-bottom select, #results-space .r-bottom input {min-height:28px}
+#results-space .r-bottom [data-result=degree] {width:56px}
+#results-space .r-scroll {flex:1;min-height:0;overflow:auto;scrollbar-width:thin;padding-bottom:8px}
+#results-space .r-scroll table {width:100%;border-collapse:collapse;font-size:15px}
+#results-space .r-scroll tr {border-bottom:1px solid var(--line)}
+#results-space .r-scroll td, #results-space .r-scroll th {text-align:right;padding:5px 10px;white-space:nowrap}
+#results-space .r-scroll th {color:var(--muted);font-size:14px;background:white}
+#results-space .r-coeff th {position:sticky;top:0;z-index:1}
+#results-space .r-scroll .hint {font-size:14px;margin:6px 0}
+#results-space .r-scroll .r-table {overflow:auto}
+#results-space .r-scroll .r-table tr {border:none}
+#results-space .r-table td, #results-space .r-table th {padding:1px;text-align:center}
+#results-space .r-table th:first-child {position:sticky;left:0;padding-inline:5px}
+#results-space .r-table button {
+  width:100%;font-size:15px;background:var(--subtle);min-height:28px;
+  border:1px solid transparent;padding:2px 5px
+}
+#results-space .r-table button:hover {border-color:var(--field)}
+#results-space .r-table [data-status=ineligible] {color:var(--muted);text-decoration:line-through}
+#results-space .r-table [data-status=rejected] {color:var(--muted);font-size:14px}
+#results-space .r-table button[aria-pressed=true] {background:var(--selected);border-color:var(--ink)}
+#results-space .r-copy {padding-top:8px}
+#results-space .r-fits {padding:6px 0}
+#results-space .r-fits small {margin-right:auto}
+#results-space [data-result=reason]:not(:empty) {
+  color:var(--ink);border-top:1px solid var(--line);padding:6px 0;
+  max-height:5rem;overflow:auto;font-size:14px
+}
+#results-space .r-momentum {justify-content:space-between;margin-top:12px}
+#results-space [data-result=seek] {width:100%;padding:0;touch-action:pan-y}
+#results-space .r-export {max-height:calc(100dvh - 8px);overflow:auto}
+#results-space .r-export-formats {display:flex;border-bottom:1px solid var(--line)}
+#results-space .r-export-formats button {padding-inline:8px}
+#results-space.r-empty {display:grid;grid-template-columns:1fr;place-items:center}
+#results-space.r-empty .r-box {padding:32px;align-items:center;gap:8px}
+#results-space.r-empty .inline {flex-wrap:wrap;justify-content:center}
+#results-space .r-history {width:min(660px,96vw);max-width:96vw;max-height:90dvh;padding:0}
+#results-space .r-history[open] {display:flex;flex-direction:column}
+#results-space .r-history>.row {padding:12px 18px;flex-wrap:wrap}
+#results-space .r-history h2 {font-size:22px}
+#results-space .r-history input {margin:0 18px 14px}
+#results-space .r-history [role=status], #results-space .run-when {font-size:14px;color:var(--muted)}
+#results-space .r-run-list {min-height:60px;overflow:auto;overscroll-behavior:contain;border-block:1px solid var(--line)}
+#results-space .r-run-list p {padding:10px 18px}
+#results-space .r-run-list .run-row:has(.open-run:only-child) {grid-template-columns:1fr}
+#results-space .r-history .run-line {overflow-wrap:anywhere}
+#results-space.r-comparing {display:grid;grid-template-rows:max-content max-content;align-content:start;grid-template-columns:repeat(2,minmax(0,1fr))}
+#results-space .r-comparison {min-height:max-content;flex:none;grid-column:1/-1;flex-direction:row;align-items:center;padding-block:8px;gap:8px;flex-wrap:wrap}
+#results-space .r-comparison button {margin-left:auto}
+#results-space .r-letter {display:inline-block;margin-right:6px;padding:1px 6px;color:white;background:var(--ink);border-radius:3px;font-size:14px}
+#results-space .r-pair:last-child .r-letter {background:var(--error)}
+#results-space .r-pair .r-heading {gap:6px 12px}
+#results-space .r-pair {grid-template-rows:minmax(max-content,60dvh) auto}
+#results-space .r-pair .r-overview {flex-basis:100%}
+#results-space .r-pair .r-name {justify-content:space-between}
+#results-space .r-pair .r-heading {position:relative}
+#results-space .r-pair .r-actions {position:absolute;right:0;bottom:3px}
+#results-space .r-pair .r-subtitle {min-height:34px}
+#results-space .r-pair .r-bottom {display:flex;flex-direction:column}
+@media (max-width:1380px) {
+  #results-space .r-pair .r-actions {position:static}
+}
+#results-space .r-pair .r-bottom .r-box {min-height:260px;max-height:410px}
+@media (min-width:600px) {
+  #results-space .open-run {grid-template-columns:minmax(0,1fr) auto;column-gap:10px}
+}
+@media (max-width:1050px) {
+  #results-space.r-comparing {display:flex}
+}
+@media (max-width:850px) {
+  #results-space {overflow:visible}
+  #results-space, #results-space .r-view, #results-space .r-bottom {gap:8px}
+  #results-space .r-view {display:flex;flex-direction:column;flex:none}
+  #results-space .r-bottom {display:flex;flex-direction:column}
+  #results-space .r-bottom .r-box, #results-space .r-pair .r-bottom .r-box {min-height:auto;max-height:420px}
+  #results-space .chart {flex:none;height:clamp(240px,40dvh,410px)}
+  #results-space .r-tools {gap:5px;padding:7px 0}
+  #results-space .r-name {font-size:16px;gap:1px 8px}
+  #results-space .r-actions {gap:5px}
+  #results-space .r-actions button {padding:3px 7px;min-height:34px}
+  #results-space .r-legend {order:3;gap:2px}
+  #results-space .r-legend button {padding-inline:5px}
+  #results-space .r-tools input[type=number] {width:58px}
+  #results-space .r-under input[type=number] {width:75px}
+  #results-space .r-under > div {gap:5px 9px}
+  #results-space .r-under output {gap:3px 10px}
+}
+@media (max-width:490px) {
+  #results-space .r-actions .ico {display:none}
+  #results-space .r-actions button {font-size:13px;padding-inline:6px}
+  #results-space .r-overview {flex-basis:100%}
+  #results-space .r-tools select {font-size:14px;flex:1 1 155px}
+  #results-space .r-main:has([data-result=normalization]:not([hidden])) .r-tools select {flex-basis:calc(100% - 148px)}
+  #results-space .r-under > div {justify-content:space-between}
+  #results-space .r-under label:has([data-result=from]), #results-space .r-under label:has([data-result=to]) {flex:1 0 45%}
+  #results-space .r-under [data-result=from], #results-space .r-under [data-result=to] {flex:1 1 auto}
+  #results-space [data-result=normalization] {margin-left:auto}
+  #results-space .r-tools button {font-size:14px;padding-inline:6px}
+  #results-space .r-legend button {padding-inline:2px}
+  #results-space .r-actions {margin-left:0}
+  #results-space .r-legend {width:100%;justify-content:space-around}
+  #results-space .r-under output {font-size:14px}
+  #results-space .r-scroll .r-table button {min-height:34px}
+  #results-space .r-bottom .inline {gap:5px}
+  #results-space .r-fits {gap:5px}
+  #results-space .r-bottom .r-box > .row {gap:5px}
+  #results-space .r-history h2 {font-size:19px}
+}

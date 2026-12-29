@@ -13,3 +13,5 @@ build/
 *.glcproj
 .DS_Store
 build-site-*/
+
+.wheel-env/

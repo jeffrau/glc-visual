@@ -29,7 +29,21 @@ def _site(site):
         spin = glc.classical_spin(site["n"])
     else:
         raise ValueError(f"Unknown site kind {kind!r}")
-    return glc.spin_site(spin, g=site.get("g"), field=site.get("field"), onsite=site.get("onsite"))
+    onsite = site.get("onsite")
+    if "anisotropy" in site:
+        if onsite is not None:
+            raise ValueError("Give one onsite Hamiltonian per site")
+        k = site["anisotropy"]
+        if len(k) != 3 or any(len(row) != 3 for row in k) or any(
+            k[i][j] != k[j][i] or not math.isfinite(k[i][j]) for i in range(3) for j in range(3)
+        ):
+            raise ValueError("Single-ion anisotropy needs a symmetric 3 by 3 matrix")
+        # GLC symmetrizes the complete monomials for quantum spins.
+        x, y, z = glc.spin_components()
+        components = (x, y, z)
+        onsite = sum(k[i][j] * a * b for i, a in enumerate(components)
+                     for j, b in enumerate(components))
+    return glc.spin_site(spin, g=site.get("g"), field=site.get("field"), onsite=onsite)
 
 
 def _exchange(value, parameters):

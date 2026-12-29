@@ -4,17 +4,17 @@ import { readFile } from 'node:fs/promises';
 import { extname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const types = { '.woff2': 'font/woff2', '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript',
+const types = { '.svg':'image/svg+xml', '.png':'image/png', '.woff2': 'font/woff2', '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript',
   '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json',
   '.py': 'text/plain', '.whl': 'application/octet-stream', '.zip': 'application/zip' };
 
 // Serve just the demo assets. In particular, never expose .git or a local environment.
 export async function serve(port = 0) {
-  const localPackages = existsSync('node_modules/pyodide/pyodide.mjs') && existsSync('node_modules/mathjax');
+  const localPackages = existsSync('node_modules/pyodide/pyodide.mjs');
   const server = createServer(async (request, response) => {
     const path = request.url.split('?')[0].slice(1) || 'index.html';
     try {
-      if (!/^(index\.html|benchmark\.html|sw\.js|[\w-]+\.css|(?:src|workers|schemas|examples|py\/glcapp|vendor|wheels|node_modules\/(?:pyodide|mathjax|@mathjax\/mathjax-stix2-font))\/[\w./-]+)$/.test(path)
+      if (!/^(index\.html|benchmark\.html|sw\.js|[\w-]+\.css|(?:studio|src|workers|schemas|examples|py\/glcapp|vendor|wheels|node_modules\/pyodide)\/[\w./-]+)$/.test(path)
           || path.includes('..') || !types[extname(path)]) throw new Error();
       const data = localPackages && path === 'src/packages.js'
         ? 'export const localPackages = true;' : await readFile(path);

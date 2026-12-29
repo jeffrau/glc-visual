@@ -1,0 +1,262 @@
+import {canUseMatrices,compatible,formula,makeOperator,pairKey,pairs,types} from '../compute/measurements.js';
+import {coord,operatorTex,scalar} from '../ui/math.js';
+import {esc,math,row,hint,section,count,eq,basis} from './calculation-fields.js';
+
+const axis=i=>[0,1,2].map(j=>+(i===j));
+const xyz='xyz';
+const tensor=diagonal=>diagonal.map((x,i)=>axis(i).map(y=>x*y));
+const selectedIndex=p=>Math.max(0,Math.min(p.probes.length-1,p.selected||0));
+export const currentProbe=p=>p.probes[selectedIndex(p)];
+export function selection(p,m) {
+  const op=currentProbe(p)?.operator;
+  if (!op || !compatible(op,m)) return {sites:[],bonds:[]};
+  if (op.kind.startsWith('bond')) return {bonds:op.bonds||m.bonds.map(b=>b.id),sites:[]};
+  const sites=m.sites.flatMap((s,i)=>(op.weights?.[s.id]??1)!==0?[i]:[]);
+  return {sites:op.kind==='onsite'?[Math.min(p.site||0,sites.length-1)]:sites,bonds:[]};
+}
+
+function projection({num,button,select},op,m,rename) {
+  const along=xyz.split('').map((name,i)=>button(math(name),()=>{op.direction=axis(i);rename();},'','Along '+name,
+    'aria-pressed="'+op.direction.every((x,j)=>x===+(i===j))+'"')).join('');
+  const options=[['uniform','All sites'],['custom','Site weights']];
+  if (m.sites.length>1) options.push(['alt','Alternating signs']);
+  m.sites.forEach((s,i)=>options.push(['site'+i,'Only '+basis(s)]));
+  let html=row('Direction','<div class="switch">'+along+'</div>')+
+    '<div class="vector"><b>'+math('\\mathbf u')+'</b>'+
+    op.direction.map((v,i)=>num('Direction '+xyz[i],v,x=>{op.direction[i]=x;rename();})).join('')+'</div>';
+  if (op.kind==='moment') html+=eq('\\boldsymbol\\mu_i=\\mu_{\\mathrm B}\\,\\mathsf g_i\\mathbf S_i');
+  html+=row('Sites',select('Site selection',options,op.weights?'custom':'uniform',mode=>{
+    if (mode==='uniform') delete op.weights;
+    else op.weights=Object.fromEntries(m.sites.map(({id},i)=>
+      [id,mode==='custom'?1:mode==='alt'?(i%2?-1:1):Number(mode==='site'+i)]));
+  }));
+  if (op.weights) html+='<div class="calc-weights">'+m.sites.map(s=>row(esc(basis(s)),num('Weight '+basis(s),
+    op.weights[s.id],v=>op.weights[s.id]=v))).join('')+'</div>';
+  return html;
+}
+
+function bondMeasurement({check,num,select,button},op,m) {
+  let html='';
+  if (op.kind==='bond') {
+    const matrix=Array.isArray(op.tensor);
+    html+=row('Correlation',select('Correlation tensor',
+      [['dot','Dot product'],['zz','Longitudinal (zz)'],['matrix','Custom matrix']],matrix?'matrix':'dot',choice=>{
+        op.tensor=choice==='dot'?1:tensor(choice==='zz'?[0,0,1]:[1,1,1]);
+      }));
+    if (matrix) html+='<div class="tensor-view matrix">'+op.tensor.map((r,i)=>r.map((v,j)=>num(
+      'A '+xyz[i]+xyz[j],v,value=>r[j]=value)).join('')).join('')+'</div>'+
+      hint('Use the stored direction of each selected bond.');
+  } else html=hint('Use the exchange tensor on each bond, including its orientation.');
+  const names=new Map(m.sites.map(s=>[s.id,esc(basis(s))]));
+  const all=m.bonds.map(b=>b.id);
+  html+=check('All model bonds',!op.bonds,on=>{if (on) delete op.bonds;else op.bonds=all;});
+  if (op.bonds) {
+    const groups=new Set(m.bonds.map(b=>b.name).filter(Boolean));
+    html+='<div class="inline calc-chips">'+button('None',()=>op.bonds=[],'small')+[...groups].map(name=>
+      button(esc(name),()=>op.bonds=m.bonds.filter(b=>b.name===name).map(b=>b.id),'small','Select '+name)).join('')+
+      '</div><div class="calc-bonds">'+m.bonds.map(b=>
+        check(names.get(b.a)+' '+math('\\to')+' '+names.get(b.b)+' '+math(coord(b.shift))+
+          ' <small>'+esc(b.name||'')+'</small>',op.bonds.includes(b.id),on=>{
+            if (on) op.bonds.push(b.id);
+            else op.bonds=op.bonds.filter(id=>id!==b.id);
+          })).join('')+'</div>';
+  }
+  return html;
+}
+
+function onsite({num,select},p,op,m) {
+  const site=Math.min(p.site||0,m.sites.length-1),a=op.matrices[site];
+  let html=row('Basis site',select('Matrix site',m.sites.map((s,i)=>[i,basis(s)]),site,v=>p.site=Number(v)))+
+    hint('Edit the upper triangle. Rows follow descending '+math('m_z')+'.')+
+    '<div class="calc-onsite"><div class="muted">'+
+    ['m,m^\\prime','\\operatorname{Re} A','\\operatorname{Im} A'].map(x=>'<span>'+math(x)+'</span>').join('')+'</div>';
+  const spin=(a.length-1)/2;
+  for (let i=0;i<a.length;i++) for (let j=i;j<a.length;j++) {
+    const [re,im]=Array.isArray(a[i][j])?a[i][j]:[a[i][j],0];
+    function set(r,v) {
+      a[i][j]=v?[r,v]:r;
+      a[j][i]=v?[r,-v]:r;
+    }
+    const label='Entry '+(i+1)+' '+(j+1);
+    html+='<div><span>'+math(scalar(spin-i)+',\\,'+scalar(spin-j))+'</span>'+
+      num(label+' real',re,r=>set(r,im))+(i===j?math('0'):num(label+' imaginary',im,v=>set(re,v)))+'</div>';
+  }
+  return html+'</div>';
+}
+
+function operatorEditor(ui,p,m,i) {
+  const {select,text,button,tool}=ui;
+  const probe=p.probes[i],op=probe.operator;
+  const remap=name=>{for (const key of ['mean','field']) if (p[key]===probe.name) p[key]=name;};
+  function rename() {
+    if (!probe.autoName) return;
+    const {direction,kind}=probe.operator;
+    const axis=direction?.findIndex((x,i)=>x===1&&direction.every((v,j)=>j===i||v===0))??-1;
+    const stem={spin:'m',moment:'M',bond:'B',bond_energy:'E',onsite:'A'}[kind]+(axis<0?'':xyz[axis]);
+    let name=stem;
+    for (let n=1;p.probes.some(other=>probe!==other&&other.name===name);n++) name=stem+n;
+    remap(name);
+    probe.name=name;
+  }
+  function remove() {
+    remap('');
+    p.pairs=p.pairs.flatMap(key=>{
+      const [a,b]=key.split('/').map(Number);
+      return [a,b].includes(i)?[]:[pairKey(a-Number(a>i),b-Number(b>i))];
+    });
+    p.probes.splice(i,1);
+    p.selected=Math.max(i-1,0);
+    if (!p.probes.length) p.dsf=p.covariance=false;
+    p.site=0;
+  }
+  let body=row('Name',text('Operator name',probe.name,name=>{
+    if (!name || p.probes.some(other=>probe!==other&&name===other.name)) throw Error('Give each operator a distinct name.');
+    remap(name);
+    probe.name=name;
+    delete probe.autoName;
+  }))+row('Type',select('Operator type',operatorTypes(m),op.kind,type=>{
+    probe.operator=makeOperator(type,m);p.site=0;rename();
+  }));
+  if (!compatible(op,m)) {
+    body+=hint('The selection no longer matches this model.');
+    if (op.kind!=='onsite'||canUseMatrices(m)) body+=button('Reset operator',()=>probe.operator=makeOperator(op.kind,m),'small');
+  } else if (op.direction) body+=projection(ui,op,m,rename);
+  else if (op.kind==='onsite') body+=onsite(ui,p,op,m);
+  else body+=bondMeasurement(ui,op,m);
+  return section('Edit '+math(operatorTex(probe.name)),body,tool('trash','Remove operator',remove));
+}
+
+function operatorTypes(m) {
+  return Object.entries(types).map(([kind,title])=>[kind,title,
+    kind==='onsite'?!canUseMatrices(m):(kind.startsWith('bond')&&!m.bonds.length)]);
+}
+
+function momenta(ui,p,studio,path) {
+  const {button,tool,num,text}=ui;
+  const points=path?p.path:p.momenta;
+  let markers=[];
+  try {
+    markers=Zone.geometry(studio).points.map(({row})=>row);
+  } catch { /* A manual path is still valid without suggested points. */ }
+  const add=(label,q)=>points.push(path?{label,q}:q);
+  const axes='hkl'.slice(0,studio.cell.dimension).split('');
+  let html='<div class="zone-points">'+markers.map(([label,...q])=>button(esc(label),()=>add(label,q),
+    'small','Append '+label+' ('+q.map(Model.format).join(', ')+')')).join('')+'</div>';
+  const line=(grip,cols)=>'<div class="path-row calc-momentum'+(grip?'':' muted')+'" style="--coords:'+axes.length+'">'+
+    (grip||'<span></span>')+cols+'</div>';
+  if (points.length) html+=line('','<small>'+(path?'Label':'')+'</small>'+axes.map(a=>'<small>'+math(a)+'</small>').join(''));
+  points.forEach((pt,i)=>{
+    const q=path?pt.q:pt;
+    const grip='<button type="button" class="path-grip" aria-label="Reorder point '+(i+1)+
+      '" title="Drag or use the up and down arrow keys">'+icon('grip')+'</button>';
+    html+=line(grip,(path?text('Label '+(i+1),pt.label,v=>pt.label=v):'<span>'+math('\\mathbf q_{'+(i+1)+'}')+'</span>')+
+      axes.map((a,j)=>num('Point '+(i+1)+' '+a,q[j],v=>q[j]=v)).join('')+
+      tool('trash','Remove point '+(i+1),()=>points.splice(i,1)));
+  });
+  html+='<div class="row">'+button(icon('plus')+'Add point',()=>add('',[0,0,0]),'action')+
+    (path&&points.length>1?'<small>'+count((points.length-1)*p.pathSteps+1,'sample')+'</small>':'')+'</div>';
+  if (path&&points.length>1) html+=row('Intervals per segment',num('Intervals per segment',p.pathSteps,
+    v=>p.pathSteps=v,{integer:true,min:1}));
+  return section((path?'Momentum path':'Momenta')+' <small>(r.l.u.)</small>',html,
+    points.length?button('Clear all',()=>points.splice(0),'small'):'');
+}
+
+// Adapted from Swim Studio's path controls. Arrow keys move the same row
+// as a pointer drag, including its label and all three hkl components.
+export function bindPointOrder(panel,current,save) {
+  function move(from,to) {
+    const p=current();
+    if (!p) return;
+    const points=p.kind==='high_temperature'?p.momenta:p.path;
+    if (from===to||from<0||from>=points.length||to<0||to>=points.length) return;
+    points.splice(to,0,points.splice(from,1)[0]);
+    save();
+    panel.querySelectorAll('.calc-momentum .path-grip')[to]?.focus();
+  }
+  function grips() {return [...panel.querySelectorAll('.calc-momentum .path-grip')];}
+  panel.addEventListener('keydown',event=>{
+    if (!event.target.closest('.path-grip')||!['ArrowUp','ArrowDown'].includes(event.key)) return;
+    event.preventDefault();
+    const i=grips().indexOf(event.target.closest('.path-grip'));
+    move(i,i+(event.key==='ArrowUp'?-1:1));
+  });
+  panel.addEventListener('pointerdown',event=>{
+    const grip=event.target.closest('.calc-momentum .path-grip');
+    if (!grip||event.button||!event.isPrimary||!current()) return;
+    const buttons=grips(),from=buttons.indexOf(grip),rows=buttons.map(b=>b.parentElement);
+    let to=from;
+    grip.setPointerCapture(event.pointerId);
+    grip.onpointermove=e=>{
+      if (e.pointerId!==event.pointerId) return;
+      rows[to].classList.remove('drop-before','drop-after');
+      to=rows.findIndex(r=>e.clientY<r.getBoundingClientRect().bottom);
+      if (to<0) to=rows.length-1;
+      rows[from].classList.toggle('drag-path',to!==from);
+      if (to!==from) {
+        rows[to].classList.add(to<from?'drop-before':'drop-after');
+        rows[to].scrollIntoView({block:'nearest'});
+      }
+    };
+    grip.onlostpointercapture=grip.onpointerup=grip.onpointercancel=e=>{
+      if (e.pointerId!==event.pointerId) return;
+      rows[from].classList.remove('drag-path');
+      rows[to].classList.remove('drop-before','drop-after');
+      grip.onlostpointercapture=grip.onpointerup=grip.onpointercancel=grip.onpointermove=null;
+      if (e.type==='pointerup') move(from,to);
+    };
+  });
+}
+
+export function measurements(ui,p,m,studio,state) {
+  const {button,select,num,check}=ui,thermal=p.kind==='high_temperature',probes=p.probes,idx=selectedIndex(p);
+  let summary='';
+  if (thermal) {
+    summary+=row('Susceptibility',select('Susceptibility',
+      [['all','All pairs'],['diagonal','Diagonal only'],['selected','Choose pairs'],['none','Means only']],
+      p.response,value=>p.response=value));
+    if (p.response==='selected') summary+='<div class="calc-pairs">'+pairs(probes).map(([i,j])=>{
+      const id=pairKey(i,j);
+      return check(math('\\chi_{'+operatorTex(probes[i].name)+','+operatorTex(probes[j].name)+'}'),
+        p.pairs.includes(id),on=>p.pairs=on?[...p.pairs,id]:p.pairs.filter(x=>x!==id),
+        'Response '+probes[i].name+' '+probes[j].name);
+    }).join('')+'</div>';
+    if ((probes.length===1&&p.response==='all')||p.field_order!==2)
+      summary+=row('Field derivative order',num('Field derivative order',p.field_order,v=>p.field_order=v,{min:2,integer:true}));
+    summary+=check('Equal-time covariances',p.covariance,on=>p.covariance=on);
+  } else {
+    const options=[['','None'],...probes.map(x=>[x.name,x.name])];
+    summary+=row('Expectation',select('Expectation',options,p.mean,v=>p.mean=v))+
+      row('Static response',select('Static response',options,p.field,v=>p.field=v))+
+      check('One-particle excitations',p.excitation||p.dsf,v=>{p.excitation=v;if (!v) p.dsf=false;})+
+      check('Dynamical structure factor',p.dsf,v=>{p.dsf=v;if (v) p.excitation=true;});
+    if (p.dsf) summary+=hint('Uses every operator listed below.');
+    else if (probes.length&&!p.mean&&!p.field) summary+=hint('Select an operator above to include it in the calculation.');
+  }
+
+  function add(opKind) {
+    const stem={spin:'S',moment:'M',bond:'B',bond_energy:'E',onsite:'A'}[opKind];
+    let i=1;
+    while (probes.some(other=>other.name===stem+i)) i++;
+    const name=stem+i;
+    p.selected=probes.length;p.site=0;
+    probes.push({name,operator:makeOperator(opKind,m)});
+    if (!thermal&&!p.mean&&!p.field&&!p.dsf) p.mean=name;
+    state.adding=false;
+  }
+
+  let list=probes.map((probe,i)=>button('<span>'+types[probe.operator.kind]+'</span><span class="calc-formula">'+
+    math(formula(probe))+'</span>'+icon('right'),()=>{p.selected=i;p.site=0;state.adding=false;},
+    'line-item calc-probe','Edit '+probe.name,'aria-pressed="'+(i===idx&&!state.adding)+'"')).join('');
+  if (state.adding) list+='<div class="calc-add">'+operatorTypes(m).map(([kind,title,disabled])=>
+    button('<span>'+title+'</span>'+math(({spin:'\\mathbf u\\cdot\\mathbf S_i',
+      moment:'\\mathbf u\\cdot\\boldsymbol\\mu_i',bond:'\\mathbf S_i^{\\mathsf T} A \\mathbf S_j',
+      bond_energy:'\\mathbf S_i^{\\mathsf T} J_{ij}\\mathbf S_j',onsite:'A_i=A_i^\\dagger'})[kind]),
+      ()=>add(kind),'line-item','Add '+title,disabled?'disabled':'')).join('')+
+    (!canUseMatrices(m)?hint('On-site matrices require quantum sites of dimension at most 32.'):'')+'</div>';
+  else if (!probes.length) list=hint('Add an operator to request a mean or response.');
+  const controls=button(state.adding?'Cancel':icon('plus')+'Add operator',()=>state.adding=!state.adding,'action');
+  const path=(thermal?p.covariance:p.excitation||p.dsf)?momenta(ui,p,studio,!thermal):'';
+  return section(thermal?'Thermal response':'Ground-state observables',summary)+path+
+    section('Operators',list,controls)+
+    (probes.length&&!state.adding?operatorEditor(ui,p,m,idx):'');
+}

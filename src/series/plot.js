@@ -2,7 +2,7 @@ import { seriesScript } from '../compute/scripts.js';
 import { analysis } from './analysis.js';
 import { readPoints, validPoints } from './data.js';
 import { validRange, defaultRange, constrainRange, partialSum, withLogOffset } from './thermal.js';
-import { createFigure } from '../figure/figure.js';
+import { interactiveFigure } from '../figure/figure.js';
 import { presets } from '../figure/layout.js';
 
 export const symbol = v => v === 'beta' ? 'β' : v === 'lambda' ? 'λ' : v;
@@ -12,16 +12,13 @@ const dashes = ['none', '5 2', '1 1.8', '5 1.8 1 1.8'];
 const defaultX = v => v === 'T' ? '$T$' : v === 'beta' ? '$\\beta$' :
   v === 'lambda' ? '$\\lambda$' : '$'+(String(v).replace(/[^A-Za-z0-9]/g,'') || 'x')+'$';
 const label = (value, fallback) => typeof value === 'string' ? value.slice(0, 160) : fallback;
-const $ = id => document.getElementById(id);
-
-export function preview(series, { title, math, result, name, record, store, download, notice, edit }) {
-  const chart = document.querySelector('.chart');
+export function preview(series, { $, chart, title, math, unit, result, name, record, project, save, download, notice, edit, link }) {
   const id = 'series-' + JSON.stringify([result, name]);
-  const saved = store.project.figures.find(f => f.id === id);
+  const saved = project.figures.find(f => f.id === id);
   const panel = saved?.panels[0];
   const free=!!series.logSource;
   let yRange=validRange(panel?.y?.range) ? panel.y.range : null;
-  const fits = analysis({record, name, argument:defaultX(series.variable).slice(1,-1), logSource:series.logSource, saved: panel, redraw() { yRange=null; draw(); }, download});
+  const fits = analysis({$, record, name, argument:defaultX(series.variable).slice(1,-1), logSource:series.logSource, saved: panel, redraw() { yRange=null; draw(); }, download});
   $('palette').value=Object.hasOwn(palettes,saved?.palette) ? saved.palette : 'contrast';
   let overrides=Object.create(null);
   for (const [key,color] of Object.entries(saved?.overrides || {})) {
@@ -54,7 +51,7 @@ export function preview(series, { title, math, result, name, record, store, down
   $('axis-select').replaceChildren(...axes.map(axis=>{
     const b=document.createElement('button');
     tex(defaultX(axis.value).slice(1,-1),b);
-    b.dataset.axis=axis.value;
+    b.dataset.resultAxis=axis.value;
     b.setAttribute('aria-label',symbol(axis.value));
     b.onclick=()=>{if (variable()===axis.value) return; $('variable').value=axis.value;$('variable').onchange();};
     return b;
@@ -65,26 +62,33 @@ export function preview(series, { title, math, result, name, record, store, down
   $('grid').checked = !!saved?.style?.grid;
   $('key').checked = panel?.legend?.show !== false;
   $('corner').value = !panel?.legend || panel.legend.auto ? 'auto' : panel.legend.at?.[0] > .5 ? 'right' : 'left';
+  const xLabel=axis=>{
+    if (!unit) return defaultX(axis);
+    if (axis==='T') return '$T$ ('+unit+')';
+    if (axis==='beta') return '$\\beta$ ('+unit+'$^{-1}$)';
+    return defaultX(axis);
+  };
+  const yUnit=unit && ['E','F'].includes(math)?' ('+unit+')':'';
   const savedLabel=panel?.x?.label;
-  $('x').value = label(savedLabel==='$T = 1/\\beta$'?'$T$':savedLabel, defaultX(variable()));
-  $('y').value = label(panel?.y?.label, math?'$'+math+'$':title.replaceAll('$',''));
+  $('x').value = label(savedLabel==='$T = 1/\\beta$'?'$T$':savedLabel, xLabel(variable()));
+  $('y').value = label(panel?.partialSumLabel ?? panel?.y?.label, math?'$'+math+'$'+yUnit:title.replaceAll('$',''));
   $('note').value = label(panel?.annotations?.[0]?.text, '');
   $('dpi').value = saved?.dpi === 600 ? '600' : '300';
   const bound=(r,previous)=>constrainRange(r,variable(),free,previous);
   let range = bound(panel?.x?.range) || defaultRange(variable(),free);
   let figure;
   let at = panel?.markers?.[0]?.value;
-  $('evaluate').checked = Number.isFinite(at) || $('analysis').open;
-  function marker(value, commit) {
+  $('evaluate').checked = !saved || Number.isFinite(at);
+  function marker(value, commit, report=true) {
     at = Number.isFinite(value) && value >= range[0] && value <= range[1] ? value : range[0] + (range[1] - range[0]) / 2;
     $('point').value = at;
     const on = $('evaluate').checked;
     $('at').hidden = $('values').hidden = !on;
     figure.setMarker(on ? at : null);
     const t = variable() === 'T' ? 1 / at : at;
-    fits.refresh(t, $('analysis').open);
-    if (on && fits.size) $('values').textContent=fits.size+' selected fits · See the Padé table for values';
-    else if (on) $('values').replaceChildren(...orders.filter(n=>!hidden.has(n)).map(n=>tex('S_{'+n+'}='+decimal(partialSum(c,t,n,free)))));
+    fits.refresh(t,true);
+    if (report) link?.(variable(),range,at,commit);
+    if (on && !fits.size) $('values').replaceChildren(...orders.filter(n=>!hidden.has(n)).map(n=>tex('S_{'+n+'}='+decimal(partialSum(c,t,n,free)))));
     if (commit) draw();
   }
   $('evaluate').onchange = () => marker(at, true);
@@ -105,6 +109,7 @@ export function preview(series, { title, math, result, name, record, store, down
     button.append(icon, tex('n='+order));
     button.setAttribute('aria-label','Order '+order);
     button.onclick = () => {
+      if (fits.size) { $('clear-fits').click(); return; }
       if (!hidden.delete(order) && hidden.size < orders.length - 1) hidden.add(order);
       draw();
     };
@@ -136,15 +141,15 @@ export function preview(series, { title, math, result, name, record, store, down
     $('from').value = range[0];
     $('to').value = range[1];
   }
-  function draw() {
-    for (const b of $('axis-select').children) b.setAttribute('aria-pressed',String(b.dataset.axis===variable()));
+  function draw(report=true) {
+    for (const b of $('axis-select').children) b.setAttribute('aria-pressed',String(b.dataset.resultAxis===variable()));
     syncRange();
     const preset = $('preset').value;
     const [width, height, fontSize] = presets[preset];
     $('dimensions').textContent = width + ' × ' + height + ' in · ' + fontSize + ' pt';
     if (!Number.isFinite(at) || at < range[0] || at > range[1]) at = range[0] + (range[1] - range[0]) / 2;
     const spec = {
-      schema: 1, id, name: title, preset, palette:$('palette').value, overrides:{...overrides}, dpi: Number($('dpi').value),
+      schema: 1, id, result, series:name, name: title, preset, palette:$('palette').value, overrides:{...overrides}, dpi: Number($('dpi').value),
       size: { width, height, unit: 'in' }, style: { fontSize, grid: $('grid').checked },
       panels: [{
         id: 'a', x: { range, variable: variable(), label: $('x').value }, y: { range: yRange, label: $('y').value },
@@ -159,7 +164,7 @@ export function preview(series, { title, math, result, name, record, store, down
       }]
     };
     const primary = spec.panels[0];
-    if (fits.size) primary.traces = [];
+    if (fits.size) { primary.partialSumLabel = primary.y.label; primary.traces = []; }
     fits.decorate(primary);
     $('curve-colors').replaceChildren(...primary.traces.map((t,i)=>{
       const color=lineColor(spec.palette,overrides,t.id,i);
@@ -187,13 +192,13 @@ export function preview(series, { title, math, result, name, record, store, down
     buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(!hidden.has(orders[i]))));
     if (figure) {
       figure.update(spec);
-      store.apply({ figures: [...store.project.figures.filter(f => f.id !== id), spec] });
-    } else figure = createFigure(chart, spec, { resolve, bound, onChange: change, onError: notice, onMarker: marker });
-    marker(at, false);
+      save(spec);
+    } else figure = interactiveFigure(chart, spec, { resolve, bound, onChange: change, onError: notice, onMarker: marker });
+    marker(at, false, report);
   }
   for (const key of ['x','y','note']) $(key).onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
   $('variable').onchange = () => {
-    $('x').value = defaultX(variable());
+    $('x').value = xLabel(variable());
     at=$('evaluate').checked && Number.isFinite(at) && at>0?1/at:undefined;
     change();
   };
@@ -209,16 +214,27 @@ export function preview(series, { title, math, result, name, record, store, down
     button.onclick = async () => {
       button.disabled = true;
       try {
-        const data = await figure['to' + format]({ dpi: +$('dpi').value });
+        const data = await figure.export(format, +$('dpi').value);
         download(name + '.' + format.toLowerCase(), format === 'SVG'
           ? new Blob([data], { type: 'image/svg+xml' }) : data);
       } catch (error) { notice(error); }
       finally { button.disabled = false; }
     };
   }
-  draw();
+  draw(false);
   return {
-    showTable() { $('evaluate').checked = true; marker(at, false); },
+    move(axis, limits, value, commit) {
+      if (axis!==variable()) {
+        $('variable').value=axis;
+        $('x').value=xLabel(axis);
+      }
+      if (range[0]!==limits[0] || range[1]!==limits[1] || commit) {
+        range=limits.slice();
+        at=value;
+        draw(false);
+      } else marker(value,false,false);
+    },
+    get position() {return [variable(),range,at];},
     destroy() { fits.destroy(); figure.destroy(); }
   };
 }

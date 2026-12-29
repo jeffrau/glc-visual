@@ -14,7 +14,18 @@ if [[ -z "${GLC_REPO:-}" ]]; then
 fi
 git -C "$GLC_REPO" archive "$revision" | tar -xf - -C "$work/src"
 
-pyodide xbuildenv install "$pyodide_version"
+# Clang rejects aggregate-initializing the nested explicit Series constructor.
+# Value-initialize the job instead. The change lives only in this archived tree.
+if [[ "$revision" == 78ab0380c50e06576630acacf2ba67dd8e444a85 ]]; then
+    file="$work/src/src/high_temperature.cpp"
+    grep -Fqx '            Job job{};' "$file"
+    sed -i 's/^            Job job{};$/            auto job = Job();/' "$file"
+fi
+
+# The install command contacts the package index even for an active SDK.
+if [[ "$(pyodide xbuildenv version)" != "$pyodide_version" ]]; then
+    pyodide xbuildenv install "$pyodide_version"
+fi
 sdk=$(pyodide config get emsdk_dir)
 if [[ ! -f "$sdk/emsdk_env.sh" ]]; then
     pyodide xbuildenv install-emscripten
@@ -38,7 +49,7 @@ cmake_args=(
 export CMAKE_ARGS="${cmake_args[*]}"
 # Use std::nextafter in Multiprecision. Boost.Math forbids long double on
 # Emscripten. This does not change glc::Real or enable GLC_WITH_QUAD.
-export CXXFLAGS="-O3 -DBOOST_MP_STANDALONE -ffile-prefix-map=$work=. -ffile-prefix-map=$HOME=."
+export CXXFLAGS="-O3 -DBOOST_MP_STANDALONE -ffile-prefix-map=$work=. -ffile-prefix-map=$HOME=. -ffile-prefix-map=$PWD=."
 export LDFLAGS="-O3"
 # llvm-strip would remove the dylink.0 section needed by Pyodide.
 pyodide build "$work/src" --no-isolation -Cinstall.strip=false \

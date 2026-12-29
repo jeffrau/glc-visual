@@ -1,0 +1,12 @@
+# Include from a read-only snapshot. Enabled only by explicit inclusion.
+set(CRYSTAL_SYMMETRY_SOURCE_DIR "" CACHE PATH "Local crystal-symmetry source override")
+if(NOT TARGET crystal_symmetry::core)
+  if(CRYSTAL_SYMMETRY_SOURCE_DIR)
+    set(_cs_source "${CRYSTAL_SYMMETRY_SOURCE_DIR}")
+  else()
+    get_filename_component(_cs_source "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
+  endif()
+  message(STATUS "Using crystal-symmetry from ${_cs_source}")
+  add_subdirectory("${_cs_source}" "${CMAKE_CURRENT_BINARY_DIR}/crystal-symmetry" EXCLUDE_FROM_ALL)
+  unset(_cs_source)
+endif()

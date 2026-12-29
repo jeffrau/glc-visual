@@ -1,19 +1,18 @@
 // Refresh the browser files in the website root after updating package-lock.json.
+import './mathjax.mjs';
+import './three.mjs';
 import { build } from 'esbuild';
 import { copyFile, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 
 await mkdir('vendor/fonts',{recursive:true});
-for (const pkg of ['katex','three','@fontsource/stix-two-text']) {
+for (const pkg of ['katex','@fontsource/stix-two-text']) {
   await copyFile('node_modules/'+pkg+'/LICENSE','vendor/'+pkg.split('/').at(-1)+'-LICENSE.txt');
 }
 
 await build({
   entryPoints: {
-    katex:'node_modules/katex/dist/katex.mjs',
-    three:'node_modules/three/build/three.module.js',
-    OrbitControls:'node_modules/three/examples/jsm/controls/OrbitControls.js'
+    katex:'node_modules/katex/dist/katex.mjs'
   },
-  // Preserve shader whitespace as escapes in the generated file.
   supported:{'template-literal':false},
   outdir:'vendor', format:'esm', target:'es2022', minify:true, legalComments:'inline'
 });

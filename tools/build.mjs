@@ -1,7 +1,7 @@
 // An optional standalone copy for other static hosts. The root already serves the site.
 import { build } from 'esbuild';
 import { mkdir, cp, readFile, copyFile, mkdtemp, rename, rm } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { basename, dirname } from 'node:path';
 import { createHash } from 'node:crypto';
 
 const out = await mkdtemp('build-site-');
@@ -12,7 +12,7 @@ for (const { file, sha256 } of manifest.wheels) {
   if (digest !== sha256) throw new Error('Wheel checksum mismatch');
 }
 for (const file of [
-  '.nojekyll', 'index.html', 'benchmark.html', 'sw.js', 'series.css', 'style.css', 'katex-stix.css', 'LICENSE',
+  '.nojekyll', 'index.html', 'benchmark.html', 'sw.js', 'calculation.css', 'results.css', 'style.css', 'katex-stix.css', 'LICENSE',
   ...['result','run','project','model','figure'].map(x => 'schemas/' + x + '.json'),
   ...['square','planar','dimer','dimer.json.sites'].map(x => 'examples/results/' + x + '.json'),
   'examples/square.json', 'examples/planar.json', 'examples/dimer.json',
@@ -22,7 +22,9 @@ for (const file of [
   await mkdir(out + '/' + dirname(file), { recursive: true });
   await copyFile(file, out + '/' + file);
 }
-await cp('vendor', out + '/vendor', {recursive:true});
+await cp('studio', out + '/studio', {recursive:true});
+// Only the compiled browser adapter in studio/ is needed at runtime.
+await cp('vendor', out + '/vendor', {recursive:true,filter:src=>basename(src)!=='crystal-symmetry'});
 await build({
   entryPoints: ['src/main.js', 'src/benchmark.js', 'workers/glc-worker.js'],
   outbase: '.', outdir: out, bundle: true, splitting: true, chunkNames: 'src/chunks/[name]-[hash]', format: 'esm', target: 'es2022'
