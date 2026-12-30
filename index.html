@@ -36,7 +36,7 @@
   <script defer src="studio/js/zone.js"></script>
   <script defer src="studio/js/units-ui.js"></script>
   <script defer src="studio/js/couplings.js"></script>
-  <script defer src="studio/js/glc.js"></script>
+  <script defer src="studio/js/glc.js?v=2"></script>
   <script type="module" src="src/main.js"></script>
 </head>
 <body data-workspace="model">
@@ -48,14 +48,14 @@
       <a href="#results">Results</a>
     </nav>
     <div class="files">
-      <button id="examples">Examples <span data-icon="down"></span></button>
-      <button id="new" title="Start a blank model and calculation"><span data-icon="plus"></span>New</button>
-      <button id="open"><span data-icon="folder"></span>Open</button>
-      <button id="save"><span data-icon="save"></span>Save<span data-icon="down"></span></button>
+      <button id="examples" disabled>Examples <span data-icon="down"></span></button>
+      <button id="new" disabled title="Start a blank model and calculation"><span data-icon="plus"></span>New</button>
+      <button id="open" disabled><span data-icon="folder"></span>Open</button>
+      <button id="save" disabled><span data-icon="save"></span>Save<span data-icon="down"></span></button>
       <input type="file" hidden id="file" multiple accept=".json,.glcproj,application/json">
     </div>
     <div class="resources">
-      <button id="units-button" aria-haspopup="dialog" title="Project units">Units</button>
+      <button id="units-button" disabled aria-haspopup="dialog" title="Project units">Units</button>
       <a href="https://github.com/jeffrau/glc/blob/main/docs/python-interface.md" target="_blank" rel="noopener" aria-label="Python API"><span>Python&nbsp;</span>API</a>
       <a href="https://github.com/jeffrau/glc-visual" target="_blank" rel="noopener"
          aria-label="GLC Visual on GitHub" title="GLC Visual on GitHub">

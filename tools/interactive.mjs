@@ -41,9 +41,18 @@ async function exercise(browser,name) {
     const [saved]=await Promise.all([page.waitForEvent('download'),click(selector)]);
     return {name:saved.suggestedFilename(),buffer:await readFile(await saved.path()),mimeType:'application/octet-stream'};
   };
-  const open=async()=>{await page.goto(url);await page.locator('[data-act="calculate"]').waitFor();};
   try {
-    await open();
+    // The toolbar can paint before the manifest and schemas arrive.
+    const manifest=Promise.withResolvers();
+    await page.route('**/wasm/manifest.json',route=>manifest.resolve(route),{times:1});
+    await page.goto(url,{waitUntil:'domcontentloaded'});
+    const request=await manifest.promise;
+    assert.equal(await page.locator('header button:disabled').count(),5);
+    await request.continue();
+    await click('#examples');
+    await page.locator('[data-example=kitaev]').waitFor();
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('header button:disabled').count(),0);
     assert.equal(await page.locator('dialog[open]').count(),0);
     await page.locator('#lattice').click({button:'right'});
     const menu=page.locator('#context');

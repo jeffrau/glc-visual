@@ -225,5 +225,7 @@ function startStudio(api) {
   window.addEventListener('drop',e=>{e.preventDefault();openFiles(e.dataTransfer.files);});
   window.addEventListener('hashchange',route);
   route();
+  // Project actions need the validated draft and the calculation API.
+  for (const id of ['examples','new','open','save','units-button']) $(id).disabled=false;
 }
 Object.assign(globalThis,{startStudio,tex,Units,Model,Symmetry,Zone,Examples});
