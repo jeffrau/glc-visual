@@ -9,16 +9,25 @@ export function range_value(field,x,digits=6) {
 }
 // Range fields accept the same arithmetic and fractions as the model.
 export function range_input(field,apply,restore) {
+  // Chromium can fire change while blurring after Escape. Never commit
+  // the shortened label or the cancelled input as a new numeric limit.
+  let cancelled=false;
   field.onkeydown=e=>{
-    if (e.key==='Escape') {restore();field.blur();}
+    if (e.key==='Escape') {
+      e.preventDefault();
+      cancelled=true;
+      field.blur();
+    }
     if (e.key==='Enter') field.blur();
   };
   field.onfocus=()=>{
+    cancelled=false;
     field.value=field.dataset.full;
     field.select();
   };
   field.onblur=restore;
   field.onchange=()=>{
+    if (cancelled||field.value===field.dataset.full) return;
     let value;
     try {value=Model.readNumber(field.value);} catch {restore();return;}
     if (!Number.isFinite(value)) restore();

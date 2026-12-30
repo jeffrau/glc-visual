@@ -309,6 +309,13 @@ async function exercise(browser,url) {
   await ready();
   const initial=await bound('from');
   assert.ok(initial>930 && initial<932);
+  for (const key of ['from','y-max','point']) {
+    const prior=await bound(key);
+    await control(key).fill('999');
+    await control(key).press('Escape');
+    await ready();
+    assert.equal(await bound(key),prior);
+  }
   assert.equal(await control('x').inputValue(),'$T$ (K)');
   const samples=await control('values').textContent();
   await units('energy','meV');
