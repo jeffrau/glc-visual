@@ -34,6 +34,11 @@ cases.set('planar-spatial',spatial);
 for (const {id} of Examples.entries) {
   const {model,plan}=Examples.project(id);
   cells.push(shellCase(model));
+  if (id==='kitaev') {
+    const p={...defaultPlan(),...plan,neutron:true};
+    p.limits.max_support_workspace_bytes=3*2**30;
+    cases.set('neutron',specification(expandModel(model,Model),model,p));
+  }
   cases.set('studio-'+id,specification(expandModel(model,Model),model,{...defaultPlan(),...plan}));
 }
 let count=0,largest=0;
@@ -70,6 +75,10 @@ print(links)
     python('run.py');
     const native=JSON.parse(await read(join(cwd,'result.json')));
     assert.equal(result.algorithm,native.algorithm,id);
+    if (id==='neutron') {
+      assert.deepEqual(result.input.dynamics,native.input.dynamics);
+      assert.equal(native.input.limits.max_support_workspace_bytes,3*2**30);
+    }
     assert.equal(result.classical?.kernel,native.classical?.kernel,id);
     assert.deepEqual(Object.keys(series).sort(),Object.keys(native.series).sort(),id);
     for (const [name,s] of Object.entries(series)) {

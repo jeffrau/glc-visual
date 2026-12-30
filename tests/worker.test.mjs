@@ -92,7 +92,11 @@ test('automatic growth passes 100,000 clusters and respects independent count an
   assert.ok(data.enumeration.inventory_peak_bytes>2**20);
   assert.match(result({max_clusters:100000}).error.message,/max_clusters/);
   assert.match(result({max_support_workspace_bytes:2**20}).error.message,/max_support_workspace_bytes/);
-  const capped=result({max_clusters:data.cluster_count});
+  const larger={max_support_workspace_bytes:4095*2**20,max_local_workspace_bytes:2**31};
+  const capped=result({max_clusters:data.cluster_count,...larger});
   assert.equal(capped.type,'done',capped.error?.message);
-  assert.deepEqual(JSON.parse(capped.value.text).series,data.series);
+  const expanded=JSON.parse(capped.value.text);
+  assert.deepEqual(expanded.series,data.series);
+  for (const key in larger) assert.equal(expanded.input.limits[key],larger[key]);
+  assert.match(result({max_support_workspace_bytes:2**32}).error.message,/max_support_workspace_bytes/);
 });

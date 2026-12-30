@@ -1,5 +1,6 @@
 // Keep editor state JSON-safe. Only the active expansion and requested
 // measurements belong in the solver input (and in its cache key).
+import {budgets,defaultWorkspace,maxWorkspace,maxWorkspaceMiB} from '../compute/workspace.js';
 import {initialMeasurements, restoreMeasurements, requests, types} from '../compute/measurements.js';
 
 export const methods = {
@@ -7,15 +8,13 @@ export const methods = {
   ising:'Ising',
   high_field:'High field'
 };
-const MiB = 2**20;
-export const budgets = ['max_support_workspace_bytes','max_local_workspace_bytes'];
 export function defaultPlan() {
   const measurements=initialMeasurements();
   measurements.probes[0].autoName=true;
   return {
     kind:'high_temperature',order:6,field_order:2,auxiliary_field:0,customField:true,
     ...measurements,pairs:[],algorithms:{},
-    limits:Object.fromEntries(budgets.map(key=>[key,1024*MiB])),
+    limits:Object.fromEntries(budgets.map(key=>[key,defaultWorkspace])),
     path:[{label:'Γ',q:[0,0,0]},{label:'',q:[.5,0,0]}],pathSteps:24
   };
 }
@@ -60,7 +59,7 @@ export function validatePlan(p) {
     positive(p.pathSteps)&&array(p.momenta)&&p.momenta.every(vector),'Invalid momenta in this plan.');
   requireValue(['none','all','diagonal','selected'].includes(p.response)&&array(p.pairs)&&
     p.pairs.every(x=>typeof x==='string')&&array(p.probes)&&index(p.selected??0)&&index(p.site??0)&&
-    [p.mean,p.field].every(x=>typeof x==='string')&&[p.customField,p.excitation,p.dsf,p.covariance].every(x=>typeof x==='boolean'),
+    [p.mean,p.field].every(x=>typeof x==='string')&&[p.customField,p.excitation,p.dsf,p.neutron??false,p.covariance].every(x=>typeof x==='boolean'),
     'Invalid measurement settings.');
   for (const probe of p.probes) {
     const op=probe?.operator;
@@ -116,8 +115,8 @@ export function specification(model,studio,plan) {
   if (thermal) requireValue(order>=2,'High-temperature expansions require order 2 or above.');
   const limits={...p.limits};
   for (const key of budgets) {
-    limits[key]??=1024*MiB;
-    requireValue(positive(limits[key])&&limits[key]<=1024*MiB,'Set each workspace between 1 and 1024 MiB.');
+    limits[key]??=defaultWorkspace;
+    requireValue(positive(limits[key])&&limits[key]<=maxWorkspace,'Set each workspace between 1 and '+maxWorkspaceMiB+' MiB.');
   }
   // Omission and JSON null both select automatic inventory budgeting.
   if (limits.max_clusters==null) delete limits.max_clusters;
@@ -127,6 +126,7 @@ export function specification(model,studio,plan) {
   requireValue(limits.max_clusters==null||limits.max_clusters<=0xffffffff,
     'Maximum clusters must fit the browser range of 1 to 4,294,967,295 or be blank for Automatic.');
   const expansion={kind,order,symmetry:false,limits};
+  const dynamics=p.dsf||p.neutron;
   const algo=p.algorithms?.[kind]||'';
   requireValue(Object.hasOwn(algorithmsFor(m,p),algo),'Choose an available algorithm in Solver.');
   if (algo) expansion.algorithm=algo;
@@ -145,7 +145,7 @@ export function specification(model,studio,plan) {
       requireValue(shifts.length===axes.length&&shifts.every(Number.isFinite),
         'Enter one auxiliary field per site or choose Uniform.');
       if (shifts.some(Boolean)) {
-        requireValue(!p.field&&!p.dsf&&(!algo||algo==='sites'),
+        requireValue(!p.field&&!dynamics&&(!algo||algo==='sites'),
           'A nonzero auxiliary field requires Automatic or Induced sites without static response or dynamics.');
         expansion.auxiliary_field=t;
       }
@@ -155,9 +155,9 @@ export function specification(model,studio,plan) {
         'Specify a nonzero high-field reference at each site in Model.');
     }
   }
-  if (algo==='virtual') requireValue(p.excitation&&!p.dsf&&!p.mean&&!p.field,
+  if (algo==='virtual') requireValue(p.excitation&&!dynamics&&!p.mean&&!p.field,
     'Virtual configurations require one-particle excitations alone. Choose Automatic for other measurements.');
-  if (algo==='sites'&&kind==='high_field') requireValue(p.customField&&!p.excitation&&!p.dsf&&!p.mean&&!p.field,
+  if (algo==='sites'&&kind==='high_field') requireValue(p.customField&&!p.excitation&&!dynamics&&!p.mean&&!p.field,
     'Induced sites require independent reference fields and energy only. Choose Automatic for other settings.');
   if (!thermal) for (const label of [p.mean,p.field]) {
     requireValue(!label||p.probes.some(probe=>probe.name===label),'Choose an existing operator in Measurements.');

@@ -3,13 +3,13 @@ import {createClient} from '../compute/client.js';
 import {runScript} from '../compute/scripts.js';
 import {formula,isActive} from '../compute/measurements.js';
 import {coord,operatorTex} from '../ui/math.js';
-import {algorithmsFor,budgets,methods,specification} from './plan.js';
+import {MiB,budgets,defaultWorkspace,maxWorkspaceMiB} from '../compute/workspace.js';
+import {algorithmsFor,methods,specification} from './plan.js';
 import {measurements,selection,bindPointOrder} from './measurement-editor.js';
 import {controls,esc,math,row,section,hint,eq} from './calculation-fields.js';
 export {defaultPlan,planFromRun,specification,validatePlan} from './plan.js';
 
 const $=id=>document.getElementById(id);
-const MiB=2**20;
 const limitText=n=>n.toLocaleString('en-US');
 const tabs=['Expansion','Measurements','Solver'];
 const thermal=p=>p.kind==='high_temperature';
@@ -77,7 +77,8 @@ function expansion(ui,p,m,studio,back,openMeasurements) {
   } else if (!thermal(p)) {
     if (p.mean) outputs.push(['Expectation','\\langle '+operatorTex(p.mean)+'\\rangle']);
     if (p.field) outputs.push(['Static response','\\chi_{'+operatorTex(p.field)+'}']);
-    if (p.excitation||p.dsf) outputs.push(['One-particle dispersion','E_{\\nu}(\\mathbf q)']);
+    if (p.excitation||p.dsf||p.neutron) outputs.push(['One-particle dispersion','E_{\\nu}(\\mathbf q)']);
+    if (p.neutron) outputs.push(['Unpolarized neutrons','I_\\perp(\\mathbf Q,\\omega)']);
     if (p.dsf) outputs.push(['Dynamical structure factor','S(\\mathbf q,\\omega)']);
   }
   const outputList=outputs.map(([title,source])=>row(title,math(source))).join('');
@@ -106,11 +107,11 @@ function solver(ui,p,m,manifest) {
       {integer:true,min:1,optional:true,placeholder}))).join('');
   const memory=budgets.map((k,i)=>{
     const label=i?'Local workspace':'Support workspace';
-    return row(label+' (MiB)',num(label,(p.limits[k]??1024*MiB)/MiB,v=>p.limits[k]=v*MiB,
-      {integer:true,min:1,max:1024}));
+    return row(label+' (MiB)',num(label,(p.limits[k]??defaultWorkspace)/MiB,v=>p.limits[k]=v*MiB,
+      {integer:true,min:1,max:maxWorkspaceMiB}));
   }).join('');
   return settings+section('Enumeration limits',caps+hint('Automatic uses the support memory budget. Enter a count to add a ceiling, or clear it to return to Automatic.'))+
-    section('Memory',memory+hint('The support budget covers estimated cluster storage. Each workspace allows up to 1,024 MiB. Total browser memory use can be higher.'));
+    section('Memory',memory+hint('The support budget covers cluster storage. The local budget covers individual clusters. Both share up to 4 GiB with the rest of the solver. Available memory may be lower.'));
 }
 
 export function progressText(run,{size,count}) {
@@ -135,9 +136,9 @@ export function limitError(run,message) {
   const support=/\bmax_support_workspace_bytes\b|(?:support inventory|linked weights|simple blocks|static orbit images) exceeds workspace budget/.test(message);
   if (support || /\bmax_local_workspace_bytes\b/.test(message)) {
     const label=support?'Support workspace':'Local workspace';
-    const size=(limits[budgets[support?0:1]]??1024*MiB)/MiB;
-    const advice=size<1024?'Increase '+label+' in Solver or lower the expansion order.':
-      'This is the browser maximum. Lower the expansion order or request fewer measurements.';
+    const size=(limits[budgets[support?0:1]]??defaultWorkspace)/MiB;
+    const advice=size<maxWorkspaceMiB?'Increase '+label+' in Solver or lower the expansion order.':
+      'This is the largest whole MiB budget for 32-bit WebAssembly. Lower the expansion order or request fewer measurements.';
     return {label,text:'Order '+order+' exceeded the '+limitText(size)+' MiB '+label.toLowerCase()+'. '+advice};
   }
 }

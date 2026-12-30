@@ -33,9 +33,13 @@ Define spin or moment projections with site weights, bond energies, tensor corre
 
 For an Ising or high-field expansion, choose the quantity in **Measurements**. **Add expectation**, **Add static response** and **Add dynamical structure factor** each let you define an operator in place or reuse an existing one. A static response measures the negative curvature of the ground-state energy under a perturbation. An Ising auxiliary field $h_{\mathrm{aux}}$ vanishes at $\lambda=1$. Set it to zero to request a static response or a dynamical structure factor.
 
+For the one-particle magnetic signal, choose **Add unpolarized neutron scattering**. This includes dispersion and uses all sites with their own $g$ tensors. No direction input is needed. For a single spin or moment component, choose **Add dynamical structure factor** (or **Add spectral probe**) and select $x$, $y$ or $z$. **Custom** measures $\mathbf u\cdot\mathbf S_i$ or $\mathbf u\cdot\boldsymbol\mu_i$. The vector is used as entered. Doubling its length multiplies the spectral weight by four.
+
 **Solver** shows the execution mode, arithmetic and limits. The WebAssembly build uses one thread and a 113-bit significand.
 
-**Maximum clusters** defaults to **Automatic**. GLC estimates the memory required as the cluster inventory grows. The browser allows 1,024 MiB by default for the support workspace. Enter a positive count for an additional limit. Clear the field to restore automatic growth. Saved explicit counts are preserved. **Run details** shows the estimated peak inventory size when GLC reports it. A limit error links back to the corresponding setting.
+**Maximum clusters** defaults to **Automatic**. GLC estimates the memory required as the cluster inventory grows. Enter a positive count for an additional limit. Clear the field to restore automatic growth. Saved explicit counts are preserved. **Run details** shows the estimated peak inventory size when GLC reports it. A limit error links back to the corresponding setting.
+
+**Support workspace** and **Local workspace** each default to 1,024 MiB. Increase either in **Solver → Memory** up to 4,095 MiB, the largest whole MiB count that fits in a 32-bit byte count. These are independent limits on estimated workspace use. The solver allocates memory as needed and shares up to 4 GiB across both workspaces, other solver data and results. A browser can run out of memory earlier.
 
 The order is fixed when you press **Run**. Reported cluster sizes can exceed the requested expansion order, for example when evaluating a second derivative for a static response. The timer shows elapsed time.
 
@@ -47,7 +51,13 @@ Thermal plots open on $T$. Switch to $\beta$ beneath the series selector. Therma
 
 **Add dispersion** requests the one-particle hopping series. A dynamical structure factor includes this series and the probe transitions. In **Results**, **Edit path** reevaluates the stored series without running another cluster expansion. Enter momenta or choose symmetry points, then drag rows or use the arrow keys on a handle to reorder them. Each saved result remembers its own path.
 
-**One-particle spectrum** opens on **Dynamical structure factor** when spectral weights are available. Select a probe to plot $S(\mathbf q,\omega)$. Each disk represents one energy, with area proportional to its weight for that probe. Degenerate branches share one disk with their summed weight. Switch to **Dispersion** to see individual branches. Move the marker or use the arrow keys to inspect a momentum. **CSV** exports branch energies and weights. **Export** → **Weight coefficients (.csv)** saves the series for the integrated one-particle weight of each probe along the current path.
+**Unpolarized neutrons** shows the one-particle intensity per site with a unit magnetic form factor,
+
+$$I_\perp(\mathbf Q,\omega)=\sum_{\alpha,\beta}(\delta_{\alpha\beta}-\hat Q_\alpha\hat Q_\beta)\operatorname{Re}S_{\mu}^{\alpha\beta}(\mathbf Q,\omega).$$
+
+The projection uses the full Cartesian scattering vector in the chosen zone. The intensity at $\mathbf Q=0$ is undefined, so the table shows a dash and the CSV leaves the weight blank. Other reciprocal lattice points have a defined direction. **CSV** exports one row per spectral line, combining degenerate branches. **Weight coefficients (.csv)** exports the projected series for the integrated one-particle weight. Saved results with all three unit magnetic moment probes on all sites and their cross terms can also show this view.
+
+For individual probes, **One-particle spectrum** opens on **Dynamical structure factor**. Select a probe to plot $S(\mathbf q,\omega)$. Each disk represents one energy, with area proportional to its weight for that probe. Degenerate branches share one disk with their summed weight. Switch to **Dispersion** to see individual branches. Move the marker or use the arrow keys to inspect a momentum. **CSV** exports branch energies and weights. **Export** → **Weight coefficients (.csv)** saves the series for the integrated one-particle weight of each probe along the current path.
 
 Drag a rectangle to zoom, middle-drag or Shift-drag to pan, or use one finger to pan and two to pinch. Right-click a plot for **Back**, **Zoom out** and **Reset view**. The marker links curves to numerical values and approximants. Select Padé cells to plot fits or inspect rejections. Dlog-Padé displays the logarithmic derivative. Spread among fits is not a statistical uncertainty.
 

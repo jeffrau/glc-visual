@@ -15,15 +15,21 @@ export function selection(p,m) {
   return {sites:op.kind==='onsite'?[Math.min(p.site||0,sites.length-1)]:sites,bonds:[]};
 }
 
-function projection({num,button,select},op,m,rename) {
-  const along=xyz.split('').map((name,i)=>button(math(name),()=>{op.direction=axis(i);rename();},'','Along '+name,
-    'aria-pressed="'+op.direction.every((x,j)=>x===+(i===j))+'"')).join('');
+function projection({num,button,select},probe,m,rename) {
+  const op=probe.operator;
+  const component=op.direction.findIndex((v,i)=>v===1&&op.direction.every((x,j)=>i===j||x===0));
+  const custom=probe.customDirection||component<0;
+  const along=xyz.split('').map((name,i)=>button(math(name),()=>{
+    op.direction=axis(i);delete probe.customDirection;rename();
+  },'','Along '+name,'aria-pressed="'+(!custom&&component===i)+'"')).join('')+
+    button('Custom',()=>probe.customDirection=true,'','Custom direction','aria-pressed="'+custom+'"');
   const options=[['uniform','All sites'],['custom','Site weights']];
   if (m.sites.length>1) options.push(['alt','Alternating signs']);
   m.sites.forEach((s,i)=>options.push(['site'+i,'Only '+basis(s)]));
-  let html=row('Direction','<div class="switch">'+along+'</div>')+
-    '<div class="vector"><b>'+math('\\mathbf u')+'</b>'+
-    op.direction.map((v,i)=>num('Direction '+xyz[i],v,x=>{op.direction[i]=x;rename();})).join('')+'</div>';
+  let html=row('Direction','<div class="switch">'+along+'</div>');
+  if (custom) html+='<div class="vector"><b>'+math('\\mathbf u')+'</b>'+
+    op.direction.map((v,i)=>num('Direction '+xyz[i],v,x=>{op.direction[i]=x;rename();})).join('')+'</div>'+
+    hint('Use a unit vector for a direction. Its length scales the operator.');
   if (op.kind==='moment') html+=eq('\\boldsymbol\\mu_i=\\mu_{\\mathrm B}\\,\\mathsf g_i\\mathbf S_i');
   html+=row('Sites',select('Site selection',options,op.weights?'custom':'uniform',mode=>{
     if (mode==='uniform') delete op.weights;
@@ -117,12 +123,12 @@ function operatorEditor(ui,p,m,i,action) {
     probe.name=name;
     delete probe.autoName;
   }))+row('Type',select('Operator type',operatorTypes(m),op.kind,type=>{
-    probe.operator=makeOperator(type,m);p.site=0;rename();
+    probe.operator=makeOperator(type,m);delete probe.customDirection;p.site=0;rename();
   }));
   if (!compatible(op,m)) {
     body+=hint('The selection no longer matches this model.');
     if (op.kind!=='onsite'||canUseMatrices(m)) body+=button('Reset operator',()=>probe.operator=makeOperator(op.kind,m),'small');
-  } else if (op.direction) body+=projection(ui,op,m,rename);
+  } else if (op.direction) body+=projection(ui,probe,m,rename);
   else if (op.kind==='onsite') body+=onsite(ui,p,op,m);
   else body+=bondMeasurement(ui,op,m);
   return section('Edit '+math(operatorTex(probe.name)),body,action??tool('trash','Remove operator',()=>removeProbe(p,i)));
@@ -214,7 +220,7 @@ export function bindPointOrder(panel,current,save) {
 function referenceMeasurements(ui,p,m,state) {
   const {button,tool}=ui;
   const names={mean:'Expectation value',field:'Static response',spectral:'Spectral weight'};
-  const actions={mean:'Add expectation',field:'Add static response',spectral:p.dsf?'Add spectral probe':'Add dynamical structure factor'};
+  const actions={mean:'Add expectation',field:'Add static response',spectral:p.dsf||p.neutron?'Add spectral probe':'Add dynamical structure factor'};
   const weights=()=>p.probes.filter(probe=>isSpectral(p,probe));
   const editing=role=>state.editing===role;
   const shift=p.kind==='ising'&&[p.auxiliary_field].flat().some(Boolean);
@@ -283,17 +289,26 @@ function referenceMeasurements(ui,p,m,state) {
     output('mean',byName('mean'))+output('field',byName('field'))+
     (shift?hint('Set the auxiliary field to zero to add static response or spectral weights.'):
       hint('Static response measures '+math('\\chi_A=-\\partial_h^2 E_0\\vert_{h=0}')+' for '+math('H-hA')+'.'));
-  const dispersion=p.excitation||p.dsf;
+  const dynamics=p.dsf||p.neutron;
+  const dispersion=p.excitation||dynamics;
+  const intensity=math('I_\\perp(\\mathbf Q,\\omega)');
+  const neutron=p.neutron?
+    '<div class="row calc-assignment"><span>Unpolarized neutrons</span>'+intensity+
+      tool('trash','Remove unpolarized neutron scattering',()=>{p.neutron=false;close();})+'</div>'+
+      hint('All sites, with the model’s '+math('\\mathsf g')+' tensors and unit magnetic form factor. Only moments perpendicular to '+math('\\mathbf Q')+' contribute.'):
+    button(icon('plus')+'<span>Add unpolarized neutron scattering</span>'+intensity,()=>{
+      p.neutron=true;close();
+    },'line-item calc-output','Add unpolarized neutron scattering',shift?'disabled':'');
   const energies=dispersion?
     '<div class="row calc-assignment"><span>Dispersion</span>'+math('E_\\nu(\\mathbf q)')+
-      tool('trash','Remove dispersion',()=>{p.excitation=false;close();},p.dsf)+'</div>':
+      tool('trash','Remove dispersion',()=>{p.excitation=false;close();},dynamics)+'</div>':
     button(icon('plus')+'<span>Add dispersion</span>'+math('E_\\nu(\\mathbf q)'),()=>{
       p.excitation=true;close();
     },'line-item calc-output','Add dispersion');
-  return section('Ground state',ground)+section('One-particle spectrum',energies+
+  return section('Ground state',ground)+section('One-particle spectrum',energies+neutron+
     weights().map(probe=>output('spectral',probe)).join('')+add('spectral','S_{A}(\\mathbf q,\\omega)')+
-    hint(p.dsf?'Remove the spectral probes before removing dispersion.':
-      'The dynamical structure factor includes dispersion and the spectral weight of each probe.')+
+    (p.neutron?'':hint(p.dsf?'Remove the spectral probes before removing dispersion.':
+      'Choose unpolarized neutrons for magnetic scattering or define an individual probe. Both include dispersion.'))+
     hint('Choose or change the momentum path in Results using the saved hopping series.'));
 }
 

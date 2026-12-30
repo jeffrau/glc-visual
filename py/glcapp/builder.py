@@ -7,7 +7,8 @@ import glc
 
 # The native default, size_t(8) << 30, wraps to zero on wasm32. Neither
 # limit covers the entire process, so leave headroom for the solver and results.
-BUDGET = 1 << 30
+DEFAULT_BUDGET = 1 << 30
+MAX_BUDGET = (1 << 32) - 1  # Match wasm32 size_t for portable requests.
 
 
 def _site(site):
@@ -116,9 +117,9 @@ def build_calculation(model, handles, run_spec):
     if limits.get("max_clusters") is None:
         limits.pop("max_clusters", None)
     for key in ("max_support_workspace_bytes", "max_local_workspace_bytes"):
-        size = limits.setdefault(key, BUDGET)
-        if type(size) is not int or not 0 < size <= BUDGET:
-            raise ValueError(f"{key} must be between 1 and {BUDGET} bytes")
+        size = limits.setdefault(key, DEFAULT_BUDGET)
+        if type(size) is not int or not 0 < size <= MAX_BUDGET:
+            raise ValueError(f"{key} must be between 1 and {MAX_BUDGET} bytes")
     if exp.get("symmetry", False) is not False:
         raise ValueError("Automatic symmetry needs spglib and is unavailable in this build")
     if exp.get("arithmetic") not in (None, "floating"):

@@ -3,28 +3,22 @@ import {interactiveFigure} from '../figure/figure.js';
 import {el,tex,coord,decimal,operatorTex} from '../ui/math.js';
 import {palettes} from '../series/colors.js';
 import {validRange} from '../series/thermal.js';
-import {intensityData,spectralLines} from './spectral-lines.js';
+import {isSpectral} from '../compute/measurements.js';
+import {norm,sub} from '../model/geometry.js';
+import {cartesianMomenta,intensityData,neutronSpectrum,spectralLines} from './spectral-lines.js';
 import {pathEditor,pathSamples} from './path-editor.js';
 
 export const hasDispersion=({data})=>!!(data.bands?.length || data.hopping?.length);
 const csvName=name=>String(name).replace(/[^a-zA-Z0-9_-]+/g,'_');
-const dot=(u,v)=>u.reduce((s,x,i)=>s+x*v[i],0);
-const cross=([x,y,z],[a,b,c])=>[y*c-z*b,z*a-x*c,x*b-y*a];
-const basis=[[1,0,0],[0,1,0],[0,0,1]];
-
-// Cumulative physical distance between samples, including unequal segments
-// and oblique reciprocal axes. Ignore a common reciprocal scale factor.
-export function pathDistances(momenta,vectors=basis) {
-  const [a,b,c]=basis.map((row,i)=>vectors[i]?[...vectors[i],0,0].slice(0,3):row);
-  const reciprocal=[cross(b,c),cross(c,a),cross(a,b)];
-  const scale=Math.abs(dot(a,reciprocal[0]))||1;
+const neutronTex='I_\\perp(\\mathbf Q,\\omega)';
+const neutronLabel='Unpolarized neutrons';
+function cumulative(points) {
   const x=[0];
-  for (let i=1;i<momenta.length;i++) {
-    const diff=momenta[i].map((q,k)=>q-momenta[i-1][k]);
-    const delta=basis.map((_,j)=>dot(diff,reciprocal.map(v=>v[j])));
-    x.push(x[i-1]+Math.hypot(...delta)/scale);
-  }
+  for (let i=1;i<points.length;i++) x.push(x[i-1]+norm(sub(points[i],points[i-1])));
   return x;
+}
+export function pathDistances(momenta,vectors) {
+  return cumulative(cartesianMomenta(momenta,vectors));
 }
 export function nearest(x,value) {
   let lo=0,hi=x.length-1;
@@ -66,7 +60,8 @@ export function dispersion({$,chart,entry,api,top,bottom,notice}) {
     '<div class="r-scroll"><table data-result="energies"></table></div></section>';
   const [prev,next]=bottom.querySelectorAll('button');
   const channel=$('channel'),key=$('weight-key');
-  let weighted=!!data.dynamics, intensity,view;
+  let weighted=!!data.dynamics,intensity,view,neutron,lines,visible;
+  const projected=()=>channel.value==='neutron';
   function showMode(useWeights) {
     weighted=useWeights;
     draw(view?.x,null,view?.y);
@@ -79,12 +74,13 @@ export function dispersion({$,chart,entry,api,top,bottom,notice}) {
   const canEdit=!!data.hopping?.length;
   const custom=entry.project.settings?.paths?.[record.id];
   const initial=canEdit&&(custom??(plan?.path?.length?plan:null));
-  let path,steps,positions,qs,distances,full,ticks;
+  let path,steps,positions,qs,cartesianQs,distances,full,ticks;
   function configure(options,samples) {
     path=options?.path;
     steps=options?.pathSteps;
     ({positions,qs}=samples);
-    distances=pathDistances(qs,data.input.model?.lattice);
+    cartesianQs=cartesianMomenta(qs,data.input.model?.lattice);
+    distances=cumulative(cartesianQs);
     ticks=[];
     $('path').replaceChildren();
     if (path && path.length<=25) {
@@ -124,24 +120,31 @@ export function dispersion({$,chart,entry,api,top,bottom,notice}) {
     next.disabled=point+1===qs.length;
     if (!bands.length) return;
     const sample=bands[point],{energies,probes=[]}=sample;
-    tex('\\mathbf q = '+coord(positions[point]),$('momentum'));
+    const scattering=weighted&&projected();
+    tex((scattering?'\\mathbf Q':'\\mathbf q')+' = '+coord(positions[point]),$('momentum'));
     const table=$('energies');
     table.replaceChildren();
     const heading=table.createTHead().insertRow();
     heading.append(el('th','Branch'),el('th','Energy'+(run?.studio?' (meV)':'')));
-    const columns=weighted?probes:[];
-    for (const probe of columns) heading.append(tex('W_{'+operatorTex(probe.name)+'}',el('th')));
+    const columns=weighted&&!scattering?visible:[];
+    if (scattering) heading.append(tex('I_\\perp',el('th')));
+    for (const k of columns) heading.append(tex('W_{'+operatorTex(probes[k].name)+'}',el('th')));
     const body=table.createTBody();
-    const lines=columns.map((_,k)=>spectralLines(sample,k));
-    const rows=weighted?lines[+channel.value]:
-      energies.map((energy,i)=>({energy,bands:[i]}));
-    for (const [j,{energy,bands:indices}] of rows.entries()) {
+    const rows=weighted?lines[point]:energies.map((energy,i)=>({energy,bands:[i]}));
+    const values=columns.map(k=>spectralLines(sample,k));
+    for (const [j,{energy,bands:indices,weight}] of rows.entries()) {
       const row=body.insertRow();
       tex(indices.map(i=>i+1).join(',\\,'),row.insertCell());
       tex(decimal(energy),row.insertCell());
-      for (const channelLines of lines) tex(decimal(channelLines[j].weight),row.insertCell());
+      if (scattering) {
+        const value=row.insertCell();
+        if (weight==null) value.textContent='—';
+        else tex(decimal(weight),value);
+      }
+      for (const channelLines of values) tex(decimal(channelLines[j].weight),row.insertCell());
     }
-    $('band-caption').textContent='Point '+(point+1)+' of '+qs.length;
+    $('band-caption').textContent='Point '+(point+1)+' of '+qs.length+
+      (scattering&&rows[0]?.weight==null?' · Intensity undefined at Q = 0':'');
     figure.setMarker(distances[point]);
   }
   prev.onclick=()=>pick(point-1);next.onclick=()=>pick(point+1);
@@ -155,22 +158,29 @@ export function dispersion({$,chart,entry,api,top,bottom,notice}) {
     if (!names.length) weighted=false;
     $('lines').setAttribute('aria-pressed',String(!weighted));
     $('structure').setAttribute('aria-pressed',String(weighted));
-    channel.closest('label').hidden=key.hidden=!weighted;
+    const single=neutron&&channel.length===1;
+    $('structure').textContent=single?neutronLabel:'Dynamical structure factor';
+    channel.closest('label').hidden=!weighted||single;
+    key.hidden=!weighted;
+    $('save-weights').hidden=projected()?!neutron.coefficients:
+      !visible.length||bands.some(p=>visible.some(k=>!p.probes[k].total_weight_series?.coefficients?.length));
+    const symbol=projected()?neutronTex:weighted?'S_{'+operatorTex(names[+channel.value])+'}(\\mathbf q,\\omega)':'';
     if (weighted) {
-      const index=+channel.value;
-      intensity=intensityData(bands,distances,index);
-      key.replaceChildren(tex('S_{'+operatorTex(names[index])+'}(\\mathbf q,\\omega)'),
-        intensity.max>0?' · Point area ∝ weight · max '+decimal(intensity.max):' · Zero weight on this path');
+      lines=projected()?neutron.lines:bands.map(p=>spectralLines(p,+channel.value));
+      intensity=intensityData(lines,distances);
+      key.replaceChildren(tex(symbol),projected()?' · Unit magnetic form factor':'',
+        intensity.max>0?' · Point area ∝ weight · max '+decimal(intensity.max):
+        intensity.weights.every(w=>w==null)?' · Undefined at Q = 0':' · Zero weight on this path');
     }
     const traces=weighted?[{
-      id:'intensity',source:{kind:'spectral-lines',probe:names[+channel.value]},
+      id:'intensity',source:{kind:'spectral-lines',probe:projected()?neutronLabel:names[+channel.value]},
       kind:'intensity',label:'One-particle intensity',style:{width:0,color:'#9e1b27',dash:'none'}
     }]:bands[0].energies.map((_,i)=>({
       id:String(i),source:{kind:'band-energy',branch:i},kind:bands.length>1?'line':'points',
       label:'$E_{'+(i+1)+'}$',style:{width:1.05,color:palettes.contrast[i%palettes.contrast.length],dash:'none'}
     }));
     const spec={schema:1,id:'dispersion',name:weighted?'One-particle dynamical structure factor':'Dispersion',size:{width:7,height:4.35,unit:'in'},
-      style:{fontSize:11},panels:[{id:'a',x:{range:xRange,variable:'q',label:weighted?'$S_{'+operatorTex(names[+channel.value])+'}(\\mathbf q,\\omega)$':'',ticks:ticks.length?ticks:undefined},
+      style:{fontSize:11},panels:[{id:'a',x:{range:xRange,variable:'q',label:weighted?'$'+symbol+'$':'',ticks:ticks.length?ticks:undefined},
         y:{range:yRange,label:run?.studio?'$E$ (meV)':'$E$'},traces,annotations:[],legend:{show:false}}]};
     if (!figure) {
       figure=interactiveFigure(chart,spec,{
@@ -179,8 +189,10 @@ export function dispersion({$,chart,entry,api,top,bottom,notice}) {
         readoutTex:x=>{
           const i=nearest(distances,x);
           if (weighted) {
-            const lines=spectralLines(bands[i],+channel.value);
-            return '\\mathbf q='+coord(positions[i])+'\\quad W='+lines.slice(0,5).map(l=>decimal(l.weight)).join(',\\,');
+            const q=(projected()?'\\mathbf Q':'\\mathbf q')+'='+coord(positions[i]);
+            if (lines[i][0]?.weight==null) return q+'\\quad I_\\perp\\ \\text{undefined}';
+            return q+(projected()?'\\quad I_\\perp=':'\\quad W=')+
+              lines[i].slice(0,5).map(l=>decimal(l.weight)).join(',\\,');
           }
           return '\\mathbf q='+coord(positions[i])+'\\quad E='+bands[i].energies.slice(0,5).map(decimal).join(',\\,');
         }
@@ -212,11 +224,21 @@ export function dispersion({$,chart,entry,api,top,bottom,notice}) {
         api.savePath(entry,next.options).catch(notice);
       }
       bands=resolved;
-      $('save-weights').hidden=!bands[0].probes?.length ||
-        bands.some(sample=>sample.probes.some(p=>!p.total_weight_series?.coefficients?.length));
+      const probes=bands[0].probes??[];
+      neutron=neutronSpectrum(bands,data.input.dynamics?.probes,cartesianQs);
       const chosen=channel.value;
-      channel.replaceChildren(...(bands[0].probes??[]).map((p,i)=>new Option(p.name,i)));
-      if (chosen && +chosen<channel.length) channel.value=chosen;
+      // Keep automatically generated tensor components out of the UI.
+      // Older manual three-component runs retain their individual probes.
+      const explicit=neutron&&plan?.neutron?plan.probes.filter(p=>isSpectral(plan,p)).map(p=>p.name):null;
+      visible=probes.flatMap((p,i)=>!explicit||explicit.includes(p.name)?[i]:[]);
+      channel.replaceChildren(...visible.map(i=>new Option(probes[i].name,i)));
+      if (neutron) channel.prepend(new Option(neutronLabel,'neutron'));
+      channel.value=[...channel.options].some(o=>o.value===chosen)?chosen:channel.options[0]?.value??'';
+      if ((next||activeOrder==null)&&projected()&&neutron.lines[point][0]?.weight==null) {
+        // Start on a defined intensity when the middle waypoint is Γ.
+        const first=neutron.lines.findIndex(sample=>sample[0]?.weight!=null);
+        if (first>=0) point=first;
+      }
       activeOrder=n;activeCoupling=lambda;
       status.textContent=qs.length+' '+(qs.length===1?'momentum':'momenta');
       enable(true);draw();
@@ -230,17 +252,30 @@ export function dispersion({$,chart,entry,api,top,bottom,notice}) {
   }
   order.onchange=coupling.onchange=()=>evaluate();
   $('reset').onclick=()=>draw();
+  function csv(name,header,rows) {
+    api.download(name+'.csv',new Blob([[header,...rows].map(row=>row.join(',')).join('\n')+'\n'],{type:'text/csv'}));
+  }
   $('save-weights').onclick=()=>{
-    const header=['h','k','l','order',...bands[0].probes.map((p,j)=>'weight_'+(j+1)+'_'+csvName(p.name))];
-    const rows=bands.flatMap(({probes},i)=>probes[0].total_weight_series.coefficients.map((_,n)=>
-      [...positions[i],n,...probes.map(p=>p.total_weight_series.coefficients[n])].join(',')));
-    api.download('weight-coefficients.csv',new Blob([header.join(',')+'\n'+rows.join('\n')+'\n'],{type:'text/csv'}));
+    const header=['h','k','l','order'];
+    if (projected()) {
+      csv('neutron-coefficients',[...header,'weight_unpolarized'],
+        neutron.coefficients.flatMap((c,i)=>c.map((w,n)=>[...positions[i],n,w])));
+    } else {
+      csv('weight-coefficients',[...header,...visible.map(k=>'weight_'+(k+1)+'_'+csvName(bands[0].probes[k].name))],
+        bands.flatMap(({probes},i)=>probes[visible[0]].total_weight_series.coefficients.map((_,n)=>
+          [...positions[i],n,...visible.map(k=>probes[k].total_weight_series.coefficients[n])])));
+    }
   };
   $('band-csv').onclick=()=>{
-    const header=['h','k','l','lambda','order','branch','energy',...(bands[0].probes??[]).map(p=>'weight_'+csvName(p.name))];
-    const rows=bands.flatMap((p,i)=>p.energies.map((v,j)=>
-      [...positions[i],activeCoupling,activeOrder,j+1,v,...(p.probes??[]).map(b=>b.band_weights[j])].join(',')));
-    api.download('dispersion.csv',new Blob([header.join(',')+'\n'+rows.join('\n')+'\n'],{type:'text/csv'}));
+    const header=['h','k','l','lambda','order','branch','energy'];
+    if (weighted&&projected()) {
+      csv('neutron',[...header,'weight_unpolarized'],lines.flatMap((sample,i)=>sample.map(l=>
+        [...positions[i],activeCoupling,activeOrder,l.bands.map(k=>k+1).join('+'),l.energy,l.weight])));
+    } else {
+      csv('dispersion',[...header,...visible.map(k=>'weight_'+csvName(bands[0].probes[k].name))],
+        bands.flatMap((p,i)=>p.energies.map((v,j)=>
+          [...positions[i],activeCoupling,activeOrder,j+1,v,...visible.map(k=>p.probes[k].band_weights[j])])));
+    }
   };
   for (const format of formats) $('save-'+format).onclick=async()=>{
     try {

@@ -31,7 +31,7 @@ export function makeOperator(kind,model) {
 export function initialMeasurements() {
   return {
     probes:[{name:'mz',operator:makeOperator('spin')}], response:'all', pairs:new Set(),
-    covariance:false, momenta:[[0,0,0]], excitation:false, dsf:false, mean:'', field:''
+    covariance:false, momenta:[[0,0,0]], excitation:false, dsf:false, neutron:false, mean:'', field:''
   };
 }
 
@@ -82,8 +82,27 @@ export const isSpectral=(p,probe)=>p.dsf && probe.spectral!==false;
 export const isActive=(p,probe)=>p.kind==='high_temperature'||isSpectral(p,probe)||
   p.mean===probe.name||p.field===probe.name;
 
+// A component can be shared with a custom spectrum only if it measures
+// the full lab-frame moment with unit amplitude on every site.
+export function momentAxis(op) {
+  if (op.kind!=='moment'||op.direction?.length!==3||
+      (op.weights&&Object.values(op.weights).some(w=>w!==1))) return -1;
+  return op.direction.findIndex((v,i)=>v===1&&op.direction.every((x,j)=>j===i||x===0));
+}
+
+function includeNeutrons(selected,entries) {
+  const names=new Set(entries.map(p=>p.name));
+  for (let i=0;i<3;i++) {
+    if (selected.some(p=>momentAxis(p.operator)===i)) continue;
+    const stem='M'+'xyz'[i];
+    let name=stem;
+    for (let n=2;names.has(name);n++) name=stem+n;
+    selected.push({name,operator:{kind:'moment',direction:axis(i)}});
+  }
+}
+
 export function requests(state,m,exp) {
-  const {probes,response,covariance,excitation,dsf}=state;
+  const {probes,response,covariance,excitation,dsf,neutron}=state;
   const thermal=exp.kind==='high_temperature', items=[];
   const entries=probes.filter(p=>thermal || isSpectral(state,p) || state.mean===p.name || state.field===p.name);
   if (new Set(entries.map(p=>p.name)).size!==entries.length) throw new Error('Give each operator a distinct name.');
@@ -112,10 +131,11 @@ export function requests(state,m,exp) {
       if (state.mean===name) items.push({kind:'observable',name,operator});
       if (state.field===name) items.push({kind:'static_response',name,operator});
     }
-    if (excitation||dsf) items.push(exp.kind==='local_product'
+    if (excitation||dsf||neutron) items.push(exp.kind==='local_product'
       ? {kind:'excitations',levels:'lowest_multiplet'} : {kind:'excitations'});
-    if (dsf) {
+    if (dsf||neutron) {
       const selected=probes.filter(p=>isSpectral(state,p));
+      if (neutron) includeNeutrons(selected,entries);
       if (!selected.length) throw new Error('Add an operator to measure a spectral weight.');
       items.push({kind:'dynamical_structure_factor',probes:Object.fromEntries(selected.map(p=>[p.name,p.operator]))});
     }

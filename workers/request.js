@@ -1,9 +1,10 @@
 // Translate the browser's physical spin model into the GLC 0.32.4 native
 // request. Keep the original site and bond indices until all probes are placed.
+import {budgets,defaultWorkspace,maxWorkspace} from '../src/compute/workspace.js';
 import {add,sub,dot,cross,norm} from '../src/model/geometry.js';
 import {modelHash as model_hash} from './model-hash.js';
 
-const budget=2**30;
+const spinTensorLimit=2**30;
 const finite=Number.isFinite, array=Array.isArray;
 const triple=v=>[...v,0,0].slice(0,3);
 const axes=['x','y','z'];
@@ -65,7 +66,7 @@ function twice_spin(spin) {
 
 function tensor(value,d) {
   if(finite(value)) {
-    check(d*d*8<=budget,'Spin tensor exceeds the browser workspace limit');
+    check(d*d*8<=spinTensorLimit,'Spin tensor exceeds the browser tensor size limit');
     return Array.from({length:d},(_,i)=>Array.from({length:d},(_,j)=>i===j?value:0));
   }
   check(matrix(value,d),'expected a '+d+' by '+d+' tensor');
@@ -336,10 +337,10 @@ function expansion_options(options,view) {
   if(limits.max_clusters==null) delete limits.max_clusters;
   else check(Number.isInteger(limits.max_clusters)&&limits.max_clusters>0&&limits.max_clusters<=0xffffffff,
     'max_clusters must be a positive wasm32 count or null');
-  for(const key of ['max_support_workspace_bytes','max_local_workspace_bytes']) {
-    if(!Object.hasOwn(limits,key)) limits[key]=budget;
-    check(Number.isInteger(limits[key])&&limits[key]>0&&limits[key]<=budget,
-      key+' must be between 1 and '+budget+' bytes');
+  for(const key of budgets) {
+    if(!Object.hasOwn(limits,key)) limits[key]=defaultWorkspace;
+    check(Number.isInteger(limits[key])&&limits[key]>0&&limits[key]<=maxWorkspace,
+      key+' must be between 1 and '+maxWorkspace+' bytes');
   }
   if('sparse_waves' in limits||'wave_storage' in limits) {
     check(local&&!(('sparse_waves' in limits)&&('wave_storage' in limits))&&

@@ -48,6 +48,12 @@ class BridgeTests(unittest.TestCase):
             else:
                 self.assertEqual(limits["max_clusters"], cap)
 
+        sizes = {"max_support_workspace_bytes": 4095 << 20, "max_local_workspace_bytes": 2 << 30}
+        spec["expansion"]["limits"] = sizes
+        limits = bridge.calculation(spec).request()["limits"]
+        for key, value in sizes.items():
+            self.assertEqual(limits[key], value)
+
     def test_ground_state_expansions(self):
         for kind, options in [
             ("high_field", {"reference_fields": [[0, 0, 2]]}),

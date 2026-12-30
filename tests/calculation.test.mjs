@@ -136,7 +136,9 @@ test('the order and the cluster size use separate labels and limit errors name t
   assert.equal(error.label,'Maximum clusters');
   assert.equal(limitError(run,'renormalized blocks exceed max_clusters').label,'Maximum clusters');
   const memory='cluster inventory exceeds max_support_workspace_bytes';
-  assert.match(limitError(run,memory).text,/1,024 MiB.*browser maximum/);
+  assert.match(limitError(run,memory).text,/1,024 MiB.*Increase Support workspace/);
+  run.expansion.limits.max_support_workspace_bytes=4095*2**20;
+  assert.match(limitError(run,memory).text,/4,095 MiB.*32-bit WebAssembly/);
   run.expansion.limits.max_support_workspace_bytes=2**20;
   assert.equal(limitError(run,memory).label,'Support workspace');
   assert.match(limitError(run,memory).text,/1 MiB.*Increase Support workspace/);
@@ -181,4 +183,38 @@ test('automatic inventory budgeting survives import, editing and saving a plan',
   assert.deepEqual(solve(m,p),original);
   assert.equal(manual.expansion.limits.max_clusters,123456);
   for(const n of [0,-1,1.5,2**32]) assert.throws(()=>solve(m,{limits:{max_clusters:n}}),/limit|clusters/);
+});
+
+test('unpolarized neutrons request only three moment axes, with no changes to the draft probes',()=>{
+  const {model,plan}=Examples.project('kitaev');
+  const p={...defaultPlan(),...plan,excitation:false,neutron:true};
+  const before=structuredClone(p);
+  const run=solve(model,p);
+  assert.deepEqual(p,before);
+  assert.deepEqual(run.measurements,[{kind:'excitations'},{kind:'dynamical_structure_factor',probes:{
+    Mx:{kind:'moment',direction:[1,0,0]},My:{kind:'moment',direction:[0,1,0]},Mz:{kind:'moment',direction:[0,0,1]}
+  }}]);
+  assert.deepEqual(solve(model,planFromRun(run)),run);
+  assert.deepEqual(solve(model,{...p,neutron:false}).measurements,[]);
+  assert.throws(()=>solve(model,{...p,kind:'ising',auxiliary_field:1}),/auxiliary/);
+  assert.throws(()=>solve(model,{...p,algorithms:{high_field:'virtual'},excitation:true}),/Virtual/);
+  assert.deepEqual(solve(model,{...p,kind:'high_temperature'}),solve(model,{...p,kind:'high_temperature',neutron:false}));
+  const custom=solve(model,{...p,dsf:true,probes:[
+    {name:'Mx',operator:{kind:'spin',direction:[1,0,0]}},
+    {name:'parallel',operator:{kind:'moment',direction:[0,1,0]}},
+    {name:'Mz',operator:{kind:'moment',direction:[0,0,2]}}
+  ]}).measurements.at(-1).probes;
+  assert.deepEqual(Object.keys(custom),['Mx','parallel','Mz','Mx2','Mz2']);
+  assert.equal(custom.Mx.kind,'spin');
+  assert.equal(custom.Mx2.kind,'moment');
+});
+
+test('both workspace budgets accept the full range of positive wasm32 byte counts',()=>{
+  const model=Examples.lattice('square');
+  for (const key of ['max_local_workspace_bytes','max_support_workspace_bytes']) {
+    for (const n of [1,2**31,4095*2**20,2**32-1]) {
+      assert.equal(solve(model,{limits:{[key]:n}}).expansion.limits[key],n);
+    }
+    for (const n of [-1,0,2**32]) assert.throws(()=>solve(model,{limits:{[key]:n}}),/workspace/);
+  }
 });
