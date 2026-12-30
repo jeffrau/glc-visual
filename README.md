@@ -27,6 +27,8 @@ Select spheres and bonds to edit them. Drag to rotate any model, including chain
 
 Choose **Plan calculation** to keep the lattice in view while editing **Expansion**, **Measurements** and **Solver**. **Inspect input** shows a summary and the native GLC request. **Save Python** exports a standalone calculation for a matching native installation. **Run** starts a worker. **Stop** terminates it. **Open saved** becomes available when the calculation input and solver build match a completed run.
 
+For classical high-temperature calculations, **Automatic** uses vertex renormalization for supported uniform measurements. Adding equal-time covariances selects ordinary clusters. Choose **Interaction clusters** to use ordinary clusters for a uniform calculation as well. **Inspect input** shows the selected kernel.
+
 Define spin or moment projections with site weights, bond energies, tensor correlations or Hermitian onsite operators. The matrix editor supports site dimensions up to 32. Thermal runs support expectations, all or selected susceptibility pairs and equal-time covariances. Reference expansions can request expectations, static response, excitations and dynamical structure factors subject to GLC’s restrictions. Enter momenta or choose symmetry points and reorder the path by dragging or keyboard.
 
 ## Results

@@ -1,6 +1,6 @@
 # Browser solver
 
-GLC Visual uses [GLC 0.32.2](https://github.com/jeffrau/glc/commit/03a60168757de7159868067e65369675134e13d3). The [manifest](../wasm/manifest.json) records the full public revision, Emscripten version, module size and SHA-256 digest. The worker checks the binary against the manifest and checks the version and revision returned by the module.
+GLC Visual uses [GLC 0.32.3](https://github.com/jeffrau/glc/commit/25f157787e346836929d2c65b8115b2aa51880bd). The [manifest](../wasm/manifest.json) records the full public revision, Emscripten version, module size and SHA-256 digest. The worker checks the binary against the manifest and checks the version and revision returned by the module.
 
 ## Runtime
 
@@ -21,6 +21,6 @@ The tested build uses Emscripten 5.0.3, CMake, Ninja, Eigen, Boost 1.93 and nloh
 
 ## Verification and timings
 
-Use [the local checks](../README.md#checks) after rebuilding. The benchmark exercises exception recovery and round trips for a square quantum antiferromagnet, a classical planar ferromagnet and a grouped dimer chain. The optional native check compares the first three neighbor shells of each lattice and example with the Crystal Geometry implementation in GLC 0.32.2. It runs all 16 Studio exports and the three benchmark scripts, compares series names, orders, variables, normalizations and coefficients, and loads the grouped result in native GLC.
+Use [the local checks](../README.md#checks) after rebuilding. The benchmark exercises exception recovery and round trips for a square quantum antiferromagnet, a classical planar ferromagnet and a grouped dimer chain. The optional native check compares the first three neighbor shells of each lattice and example with the Crystal Geometry implementation in GLC 0.32.3. It runs all 16 Studio exports, the three benchmark scripts and a spatial planar calculation, compares algorithms, classical kernels, series names, orders, variables, normalizations and coefficients, and loads the grouped result in native GLC.
 
 For GLC 0.32.1, in five fresh local Chromium sessions per build, the median time from worker creation to readiness was 144 ms for the direct module and 1,978 ms for the previous Pyodide build of the same GLC revision. The order-nine square-lattice calculation took 473 ms and 598 ms respectively, measured across 15 warm requests per build. Both versions used the same local host and one worker. The measurements exclude public network latency and depend on machine load. Run the [browser benchmark](../benchmark.html) to measure the current build on your device.

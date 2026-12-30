@@ -123,6 +123,28 @@ async function exercise(browser,url) {
   assert.equal(await input('Intervals per segment').inputValue(),'8');
   assert.equal(await page.locator('#calc-reuse').isVisible(),false);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+
+  await page.setViewportSize({width:1250,height:830});
+  await page.click('nav a[href="#model"]');
+  await page.click('#examples');
+  await page.click('[data-example=planar]');
+  await page.click('[data-act=calculate]');
+  await enter('Expansion order',4);
+  const checkClassical=async(kernel,algorithm)=>{
+    const request=await inspect();
+    assert.equal(request.expansion.algorithm,undefined);
+    assert.ok((await page.locator('#calc-report > pre').textContent()).includes('kernel '+kernel+' '));
+    await run();
+    await results.locator('[data-result=details] > summary').click();
+    const facts=results.locator('.r-facts');
+    await facts.waitFor();
+    assert.ok((await facts.innerText()).includes('Algorithm '+algorithm));
+  };
+  await checkClassical('renormalized_vector','renormalized');
+  await edit();
+  await click('Measurements');
+  await input('Equal-time covariances').check();
+  await checkClassical('xy_currents','clusters');
   assert.deepEqual(errors,[]);
 }
 
@@ -132,7 +154,7 @@ try {
     const browser=await ({chromium,firefox,webkit})[name].launch();
     try {
       await exercise(browser,url);
-      console.log(name,browser.version(),'thermal, Ising and high-field workflows passed');
+      console.log(name,browser.version(),'thermal, Ising, high-field and classical workflows passed');
     } finally {await browser.close();}
   }
 } finally {server.close();}

@@ -27,6 +27,9 @@ function shellCase(model) {
 const cells=Object.keys(Model.lattices).map(id=>shellCase(Examples.lattice(id,.5)));
 const cases=new Map();
 for (const key of ['square','planar','dimer']) cases.set(key,await example(key));
+const spatial=await example('planar');
+spatial.measurements.push({kind:'covariances',momenta:[[.125,.375,0]]});
+cases.set('planar-spatial',spatial);
 for (const {id} of Examples.entries) {
   const {model,plan}=Examples.project(id);
   cells.push(shellCase(model));
@@ -59,11 +62,14 @@ print(links)
     const reply=dispatch({op:'run',run});
     assert.equal(reply.type,'done',reply.error?.message);
     const {text,sitesText}=reply.value;
-    const {series}=JSON.parse(text);
+    const result=JSON.parse(text);
+    const {series}=result;
     cwd=await mkdtemp(join(dir,'example-'));
     await writeFile(join(cwd,'run.py'),runScript(builder,run,capabilities.glc));
     python('run.py');
     const native=JSON.parse(await read(join(cwd,'result.json')));
+    assert.equal(result.algorithm,native.algorithm,id);
+    assert.equal(result.classical?.kernel,native.classical?.kernel,id);
     assert.deepEqual(Object.keys(series).sort(),Object.keys(native.series).sort(),id);
     for (const [name,s] of Object.entries(series)) {
       const ref=native.series[name];

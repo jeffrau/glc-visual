@@ -1,4 +1,4 @@
-// Translate the browser's physical spin model into the GLC 0.32.2 native
+// Translate the browser's physical spin model into the GLC 0.32.3 native
 // request. Keep the original site and bond indices until all probes are placed.
 import {add,sub,dot,cross,norm} from '../src/model/geometry.js';
 import {modelHash as model_hash} from './model-hash.js';

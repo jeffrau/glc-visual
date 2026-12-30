@@ -1,14 +1,27 @@
 {
-  "algorithm": "clusters",
+  "algorithm": "renormalized",
   "arithmetic": "floating",
   "backend": "high_temperature",
   "classical": {
     "ambient": 3,
-    "cache_bytes": 2016,
-    "cache_hits": 259,
+    "bipartite": true,
+    "blocks_by_size": [
+      1,
+      0,
+      0,
+      1,
+      0,
+      1
+    ],
+    "cached_vertex_products": 5,
+    "cartesian_vertices": 28,
+    "component_reflections": 1,
+    "component_sums": 8,
     "components": [
       2
     ],
+    "directed_matrices": 1,
+    "dressing_bits": 192,
     "embeddings": [
       [
         [
@@ -25,16 +38,14 @@
         ]
       ]
     ],
-    "evaluated_weights": 11,
     "fields": [
       [
         0.0,
         0.0
       ]
     ],
-    "grouping_workers": 1,
     "ising_sites": 0,
-    "kernel": "xy_currents",
+    "kernel": "renormalized_vector",
     "links": [
       {
         "J": [
@@ -75,37 +86,20 @@
         ]
       }
     ],
-    "max_prepared_table_rows": 13,
-    "max_worker_table_rows": 53,
+    "local_bytes_estimate": 301608,
     "measure": "normalized",
-    "orbit_enumeration": false,
+    "monomials": 20,
+    "multiplicity_terms": 11,
+    "placement": "walks",
+    "polynomial_accumulator": "boost_flat",
     "schema": "v1",
-    "shared_bytes_estimate": 27020,
-    "stored_supports": 270,
-    "support_bytes_estimate": 187284,
-    "supports_by_size": [
-      2,
-      6,
-      22,
-      88,
-      150,
-      2
-    ],
-    "worker_bytes_estimate": 95280,
-    "worker_seconds": {
-      "contraction": 0.003285215,
-      "subtraction": 0.000227071
-    }
+    "streamed_block_terms": 15,
+    "support_bytes_estimate": 26904,
+    "walk_product_dimension": 2
   },
-  "cluster_count": 270,
+  "cluster_count": 3,
+  "cluster_limit_counts": "simple blocks",
   "computed_order": 6,
-  "enumeration": {
-    "accepted_extensions": 612,
-    "candidate_extensions": 3288,
-    "deferred_onsite_sources": false,
-    "worker_threads": 1
-  },
-  "forbidden_weight_relative_residual": 0.0,
   "input": {
     "expansion": {
       "kind": "high_temperature",
@@ -225,13 +219,10 @@
   },
   "model": "Classical planar ferromagnet",
   "phase_seconds": {
-    "assembly": 0.000204971,
-    "coloring": 0.00016218,
-    "contraction_and_subtraction": 0.003521576,
-    "enumeration": 0.001753993,
-    "grouping": 0.002419034,
-    "moments": 0.000520721,
-    "projection": 0.0023949040000000002
+    "dressing": 0.001850713,
+    "embedding_and_multiplicities": 0.001120462,
+    "generation": 0.000639771,
+    "projection": 0.002175164
   },
   "series": {
     "energy_per_cell": {
@@ -398,7 +389,7 @@
     }
   },
   "sites_per_cell": 1,
-  "software_version": "0.32.2",
+  "software_version": "0.32.3",
   "source_convention": "H(t)=H-sum_i t_i Q_i",
   "worker_threads": 1
 }

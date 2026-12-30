@@ -113,9 +113,42 @@ test('operators retain their independent weights, support and response pairs',as
   assert.throws(()=>prepare(run),/duplicate susceptibility/);
 });
 
-test('the solver inspects classical kernels and validates reference settings',async()=>{
+test('automatic classical kernels follow the measurements in both inspection and execution',async()=>{
+  for(const kind of ['classical_ising','classical_planar','classical_heisenberg']) {
+    const run=await example('planar');
+    run.modelSnapshot.sites[0].kind=kind;
+    if(kind==='classical_ising') run.measurements[0].operator.direction=[0,0,1];
+    const inspect=()=>send('check',{run}).description;
+    const automatic=solve(run);
+    const kernel=kind==='classical_ising'?'renormalized_scalar':'renormalized_vector';
+    assert.equal(automatic.algorithm,'renormalized');
+    assert.equal(automatic.classical.kernel,kernel);
+    const measure=kind==='classical_ising'?'counting':'normalized';
+    assert.ok(inspect().includes('kernel '+kernel+'   measure '+measure));
+    run.expansion.algorithm='clusters';
+    const ordinary=solve(run);
+    assert.equal(ordinary.algorithm,'clusters');
+    assert.ok(inspect().includes('kernel '+ordinary.classical.kernel+' '));
+    assert.deepEqual(Object.keys(ordinary.series),Object.keys(automatic.series));
+    for(const [name,{coefficients}] of Object.entries(ordinary.series)) {
+      const values=automatic.series[name].coefficients;
+      assert.equal(values.length,coefficients.length);
+      coefficients.forEach((x,i)=>near(values[i],x));
+    }
+    delete run.expansion.algorithm;
+    run.measurements.push({kind:'covariances',momenta:[[.125,.375,0]]});
+    const spatial=solve(run);
+    assert.equal(spatial.algorithm,'clusters');
+    assert.equal(spatial.classical.kernel,ordinary.classical.kernel);
+    assert.ok(inspect().includes('kernel '+spatial.classical.kernel+' '));
+    assert.ok(spatial.static_structure);
+    run.expansion.algorithm='clusters';
+    assert.deepEqual(spatial.series,solve(run).series);
+  }
+});
+
+test('the solver validates reference settings',async()=>{
   const run=await example('planar');
-  assert.match(send('check',{run}).description,/kernel xy_currents   measure normalized/);
   run.modelSnapshot.sites[0].kind='spin';run.modelSnapshot.sites[0].spin=1;
   run.expansion={kind:'high_field',order:3,reference_fields:[[0,0,2]]};
   run.measurements=[{kind:'static_response',operator:{kind:'spin',direction:[1,0,0]}}];
