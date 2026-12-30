@@ -30,7 +30,8 @@ export function layout(size, font, x, y) {
   const top = font, bottom = height - font * 3.35;
   const px = value => left + (right - left) * ((value - x[0]) / (x[1] - x[0]));
   const py = value => bottom - (bottom - top) * ((value - y[0]) / (y[1] - y[0]));
-  const tx = ticks(...x, 6), ty = ticks(...y, 5);
+  const count = Math.max(2, Math.min(6, Math.floor((right-left)/(3*font))));
+  const tx = ticks(...x, count), ty = ticks(...y, 5);
   return { width, height, left, right, top, bottom, px, py, tx, ty };
 }
 

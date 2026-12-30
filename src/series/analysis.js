@@ -33,7 +33,7 @@ export function openWorkerResult(record) {
   };
 }
 
-export function analysis({ $, record, name, argument, logSource, saved, redraw, download }) {
+export function analysis({ $, record, name, argument, vertical=()=>1, argumentScale=1, argumentUnit='', logSource, saved, redraw, download }) {
   let timer, generation = 0, lastKey, table;
   const result=openWorkerResult(record);
   const cache = new Map();
@@ -52,13 +52,16 @@ export function analysis({ $, record, name, argument, logSource, saved, redraw, 
     return result.request(op, { name:logSource||name, ...args });
   }
 
+  // Worker tables, including pole locations and downloads, stay in the
+  // solver's units. The view follows the same conversion as the curves.
+  const value_of=row=>row?.value==null?null:row.value*vertical(dlog());
   function update() {
     for (const b of $('fits').querySelectorAll('button')) {
       b.setAttribute('aria-pressed', String(selected.has(b.dataset.fit)));
     }
     if (selected.size && table) {
       const values=Array.from(selected).slice(0,4).map(pair=>{
-        const value=table.approximants.find(row=>key(row)===pair)?.value;
+        const value=value_of(table.approximants.find(row=>key(row)===pair));
         return tex('['+pair+']='+(Number.isFinite(value)?decimal(value):'\\text{—}'));
       });
       if (selected.size>4) values.push('+'+(selected.size-4)+' more');
@@ -71,12 +74,12 @@ export function analysis({ $, record, name, argument, logSource, saved, redraw, 
     const rows = data.approximants;
     $('reason').textContent = '';
     $('fit-status').replaceChildren(data.eligible_fits + ' of ' + rows.length + ' eligible at ',
-      tex(argument+'='+decimal(data.evaluation_point)));
+      tex(argument+'='+decimal(data.evaluation_point*argumentScale)),argumentUnit);
     $('fit-download').disabled = false;
     $('all-fits').disabled = !data.eligible_fits;
     const range = data.eligible_value_range;
     $('spread').replaceChildren();
-    if (range) $('spread').append('Eligible range ',tex(range.map(decimal).join('\\;\\text{–}\\;')),'. ',data.comparison_note||'');
+    if (range) $('spread').append('Eligible range ',tex(range.map(v=>decimal(v*vertical(dlog()))).join('\\;\\text{–}\\;')),'. ',data.comparison_note||'');
     const grid = $('fits');
     const heading = document.createElement('tr');
     const th = value => Object.assign(document.createElement('th'), { textContent: value });
@@ -93,15 +96,15 @@ export function analysis({ $, record, name, argument, logSource, saved, redraw, 
         const button = document.createElement('button');
         if (row.status==='rejected') button.textContent='Rejected';
         else if (row.value==null) button.textContent='—';
-        else tex(decimal(+row.value.toPrecision(5)),button);
+        else tex(decimal(+value_of(row).toPrecision(5)),button);
         button.dataset.fit = key(row);
         button.dataset.status = row.eligible ? 'eligible' : row.status === 'fit' ? 'ineligible' : 'rejected';
-        button.title = '[' + key(row) + '] ' + diagnostic(row) + (row.value == null ? '' : ' · ' + row.value);
+        button.title = '[' + key(row) + '] ' + diagnostic(row) + (row.value == null ? '' : ' · ' + value_of(row));
         const explain=()=>{
           const message=$('reason');
           message.replaceChildren(tex('['+key(row)+']'),' ',diagnostic(row));
           const reals=(row.poles||[]).filter(([re,im])=>Math.abs(im)<1e-9*(1+Math.abs(re))).map(p=>p[0]);
-          if (reals.length) message.append(' · Real '+(reals.length>1?'poles ':'pole '),tex(argument+'='+reals.map(decimal).join(',\\,')));
+          if (reals.length) message.append(' · Real '+(reals.length>1?'poles ':'pole '),tex(argument+'='+reals.map(v=>decimal(v*argumentScale)).join(',\\,')),argumentUnit);
         };
         button.onfocus=explain;
         button.setAttribute('aria-label',button.title);

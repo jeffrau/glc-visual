@@ -3,9 +3,10 @@ import { numeric, evaluate } from './evaluate.js';
 export const validRange = r => Array.isArray(r) && r.length===2 && r.every(Number.isFinite) &&
   Number.isFinite(r[1]-r[0]) && r[1]>r[0];
 
-export function defaultRange(axis,free=false) {
-  if (axis==='T') return [1,4];
-  return axis==='beta' && free ? [.25,1] : [0,1];
+export function defaultRange(axis,free=false,scale=1) {
+  if (axis==='T') return [scale,4*scale];
+  if (axis==='beta') return [free ? .25/scale:0,1/scale];
+  return [0,1];
 }
 
 // Translation against a boundary keeps the zoom level. A positive axis has

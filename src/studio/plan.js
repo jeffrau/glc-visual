@@ -163,12 +163,6 @@ export function specification(model,studio,plan) {
     requireValue(!label||p.probes.some(probe=>probe.name===label),'Choose an existing operator in Measurements.');
   }
   const measurements=requests({...p,pairs:new Set(p.pairs)},m,expansion);
-  // GLC 0.32.4 defaults all static responses to interaction clusters.
-  // Studio's onsite fields repeat within each magnetic cell. They fit the
-  // induced-site curvature solver, which can use up to order + 1 sites.
-  const response=measurements.find(item=>item.kind==='static_response');
-  if (!algo&&kind==='ising'&&order<23&&!dynamics&&
-      ['spin','moment','onsite'].includes(response?.operator.kind)) expansion.algorithm='sites';
   if (thermal&&p.covariance) requireValue(p.momenta?.length&&p.momenta.every(vector),
     'Add a momentum for equal-time covariances.');
   // Equal-time covariances are part of the calculation. A dispersion

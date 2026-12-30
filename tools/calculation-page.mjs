@@ -33,6 +33,20 @@ async function exercise(browser,url) {
     await results.getByRole('button',{name:'Edit calculation'}).click();
     await editor.getByRole('button',{name:'Open saved'}).waitFor();
   }
+  const control=key=>results.locator('[data-result="'+key+'"]');
+  const bound=async key=>Number(await control(key).getAttribute('data-full'));
+  async function limits(key,value) {
+    await control(key).fill(String(value));
+    await control(key).press('Enter');
+    await ready();
+  }
+  async function units(temp,energy) {
+    await page.click('#units-button');
+    await page.selectOption('[name=temp]',temp);
+    await page.selectOption('[name=energy]',energy);
+    await page.click('#apply-units');
+    await ready();
+  }
   await page.goto(url+'#calculation');
   await enter('Expansion order',1);
   assert.ok(await editor.locator('#calc-run').isDisabled());
@@ -235,6 +249,12 @@ async function exercise(browser,url) {
   await chart.locator('.marker').press('ArrowRight');
   assert.equal(await results.locator('[data-result=band-caption]').textContent(),'Point 6 of 9');
   assert.equal(await results.locator('[data-result=energies] thead th').count(),4);
+  const highest=await bound('y-max');
+  await units('K','eV');
+  assert.equal(await channel.inputValue(),'1');
+  assert.equal(await control('band-caption').textContent(),'Point 6 of 9');
+  assert.ok(Math.abs(await bound('y-max')*1000-highest)<1e-9);
+  await units('K','meV');
   await results.locator('[data-result=lines]').click();
   await ready();
   assert.equal(await results.locator('[data-result=energies] thead th').count(),2);
@@ -280,6 +300,43 @@ async function exercise(browser,url) {
   assert.match(facts,/Clusters 130,?252/);
   assert.match(facts,/Cluster limit Automatic/);
   assert.match(facts,/Estimated peak inventory .* MiB/);
+
+  await page.click('nav a[href="#model"]');
+  await page.click('#examples');
+  await page.click('[data-example=kagome_dm]');
+  await page.click('[data-act=calculate]');
+  await run();
+  await ready();
+  const initial=await bound('from');
+  assert.ok(initial>930 && initial<932);
+  assert.equal(await control('x').inputValue(),'$T$ (K)');
+  const samples=await control('values').textContent();
+  await units('energy','meV');
+  assert.ok(Math.abs(await bound('from')-initial*.08617333262145)<1e-9);
+  assert.equal(await control('values').textContent(),samples);
+  await limits('from','300/3');
+  await limits('to',250);
+  await limits('y-max','1/10');
+  await limits('y-min',0);
+  await units('energy','eV');
+  assert.equal(await bound('from'),.1);
+  assert.equal(await bound('to'),.25);
+  await page.click('[data-result-axis=beta]');
+  await ready();
+  assert.equal(await bound('from'),4);
+  assert.equal(await bound('to'),10);
+  assert.equal(await bound('y-max'),.1);
+  await control('fit-y').click();
+  await ready();
+  assert.ok(await control('fit-y').isHidden());
+  await control('reset').click();
+  await ready();
+  assert.equal(await bound('from'),0);
+  await control('series').selectOption('energy_per_site');
+  await ready();
+  const energy=await bound('y-min');
+  await units('K','meV');
+  assert.ok(Math.abs(await bound('y-min')-1000*energy)<1e-9);
   assert.deepEqual(errors,[]);
 }
 

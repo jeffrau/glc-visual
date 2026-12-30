@@ -11,7 +11,7 @@ if (manifest.glcCommit !== (await readFile('tools/glc-revision','utf8')).trim() 
     bytes.length !== manifest.bytes || createHash('sha256').update(bytes).digest('hex') !== manifest.sha256)
   throw new Error('GLC WebAssembly module does not match its manifest');
 for (const file of [
-  '.nojekyll', 'index.html', 'benchmark.html', 'sw.js', 'calculation.css', 'results.css', 'style.css', 'katex-stix.css', 'LICENSE',
+  '.nojekyll', 'index.html', 'benchmark.html', 'sw.js', 'calculation.css', 'results.css', 'plot-export.css', 'style.css', 'katex-stix.css', 'LICENSE',
   ...['result','run','project','model','figure'].map(x => 'schemas/' + x + '.json'),
   ...['square','planar','dimer','dimer.json.sites'].map(x => 'examples/results/' + x + '.json'),
   'examples/square.json', 'examples/planar.json', 'examples/dimer.json',

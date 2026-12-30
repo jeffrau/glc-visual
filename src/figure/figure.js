@@ -4,6 +4,31 @@ import { layout, extent, zoom } from './layout.js';
 import { geometry } from './traces.js';
 import { outline } from './math.js';
 
+// Adapted from Swim Studio's figure-file.js (see studio/LICENSE).
+// Browsers write a screen density to PNG. Replace it with the requested
+// physical print resolution, retaining the original compressed pixels.
+async function png_density(blob,dpi) {
+  const bytes=new Uint8Array(await blob.arrayBuffer()),view=new DataView(bytes.buffer);
+  const chunk=new Uint8Array(21),dv=new DataView(chunk.buffer);
+  const code=0x70485973; // pHYs
+  dv.setUint32(0,9);dv.setUint32(4,code);
+  for (const i of [8,12]) dv.setUint32(i,Math.round(dpi/.0254));
+  chunk[16]=1;
+  let crc=-1;
+  for (const b of chunk.subarray(4,17)) {
+    crc^=b;
+    for (let j=0;j<8;j++) crc=(crc>>>1)^((crc&1)?0xedb88320:0);
+  }
+  dv.setUint32(17,(crc^-1)>>>0);
+  const parts=[bytes.subarray(0,33),chunk];
+  for (let i=33;i<bytes.length;) {
+    const end=i+view.getUint32(i)+12;
+    if (view.getUint32(i+4)!==code) parts.push(bytes.subarray(i,end));
+    i=end;
+  }
+  return new Blob(parts,{type:'image/png'});
+}
+
 let nextClip = 1;
 const ns = 'http://www.w3.org/2000/svg';
 function svg(name, attrs, text) {
@@ -16,7 +41,7 @@ const tickLabel = n => '$' + Number(n.toPrecision(7)).toString().replace(/e\+?(-
 
 // The SVG has one coordinate system in print points. Interactive readouts
 // live beside it, so the export is always the visible paper without handles.
-export function createFigure(container, initial, { resolve, bound=r=>r, onChange, onMarker, stepMarker, readoutTex, typeset = outline, onError }) {
+export function createFigure(container, initial, { resolve, bound=r=>r, onChange, onMarker, stepMarker, readoutTex, on_bounds, typeset = outline, onError }) {
   const views=viewHistory();
   const clipId = 'panel-clip-' + nextClip++;
   let spec, paper, ready, grid, latest, samples, version = 0;
@@ -166,6 +191,7 @@ export function createFigure(container, initial, { resolve, bound=r=>r, onChange
       if (container.contains(marker)) container.querySelector('svg').replaceWith(root);
       else container.replaceChildren(root, selection, readout, marker);
       positionMarker();
+      if (container.isConnected) on_bounds?.(g);
     }
 
     // Swap all labels together. A TeX error leaves the last valid rendering intact.
@@ -394,7 +420,10 @@ export function createFigure(container, initial, { resolve, bound=r=>r, onChange
     },
     async toPNG({ dpi = 300 } = {}) {
       const canvas = await canvasAt(dpi);
-      return new Promise((done, fail) => canvas.toBlob(blob => blob ? done(blob) : fail(new Error('PNG failed'))));
+      const blob=await new Promise(done=>canvas.toBlob(done,'image/png'));
+      canvas.width=0;
+      if (!blob) throw Error('PNG generation failed. Reduce the dimensions or resolution.');
+      return png_density(blob,dpi);
     },
     async toTIFF({ dpi = 300 } = {}) {
       const { tiffOf } = await import('../viewer/tiff.js');
@@ -428,6 +457,16 @@ export function interactiveFigure(container, initial, options) {
     update(next) {spec=next;resize(true);},
     clearViews() {chart?.clearViews();},
     setMarker(at) {chart?.setMarker(at);},
+    // The export dialog only changes print settings. Share the same
+    // evaluated curves across previews for the lifetime of this dialog.
+    print_snapshot() {
+      const cache=new Map();
+      function resolve(source,range) {
+        if (!cache.has(source)) cache.set(source,options.resolve(source,range));
+        return cache.get(source);
+      }
+      return {spec,render:layout=>createFigure(document.createElement('div'),layout,{...options,resolve,onError:()=>{}})};
+    },
     async export(format, dpi) {
       const paper=createFigure(document.createElement('div'),spec,{...options,onError:()=>{}});
       try {return await paper['to'+format]({dpi});}

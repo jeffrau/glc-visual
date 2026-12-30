@@ -618,7 +618,7 @@ function render(reset=false) {
   $('tip').hidden=true;
   $('rename').hidden=!editing;
   $('order-tools').hidden=!editing||!!draft;
-  $('units-button').hidden=results;
+  $('units-button').hidden=false;
   if (results) {
     StudioSheet.sync();
     return resultsViewer.render().catch(showError);

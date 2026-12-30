@@ -207,7 +207,6 @@
   #results-space .r-overview {flex-basis:100%}
   #results-space .r-tools select {font-size:14px;flex:1 1 155px}
   #results-space .r-under > div {justify-content:space-between}
-  #results-space .r-under label:has([data-result=from]), #results-space .r-under label:has([data-result=to]) {flex:1 0 45%}
   #results-space .r-under [data-result=from], #results-space .r-under [data-result=to] {flex:1 1 auto}
   #results-space [data-result=normalization] {margin-left:auto}
   #results-space .r-tools button {font-size:14px;padding-inline:6px}
@@ -258,4 +257,26 @@
   #results-space .r-modes .switch {display:flex;width:100%;flex-wrap:wrap}
   #results-space .r-modes .switch button {font-size:13px;padding-inline:5px;flex:auto}
   #results-space .r-excitations h2 {width:100%}
+}
+
+/* Align each editable bound with the corresponding edge of the plot. */
+#results-space .r-frame {display:flex;min-width:0;flex:1 0 226px}
+#results-space .r-frame .chart {min-width:0;flex:1}
+#results-space .r-y-range {--top:5%;--bottom:88%;flex:0 0 84px;position:relative}
+#results-space .r-y-range input,
+#results-space .r-y-range button {position:absolute;left:0;top:var(--top);transform:translateY(-50%);width:100%;min-height:26px;
+  padding:3px 4px;background:#fafafa;font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
+#results-space .r-y-range input:nth-child(2) {top:var(--bottom)}
+#results-space .r-y-range button {top:calc(var(--top) + 34px);justify-content:center;background:white}
+#results-space .r-y-range input:focus,#results-space .r-interval input:focus {background:white;border-color:var(--ink)}
+#results-space .r-interval {display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+#results-space .r-interval input, #results-space [data-result=point] {width:110px;padding-inline:5px;font-size:14px;min-height:28px;text-align:right;font-variant-numeric:tabular-nums}
+#results-space .r-interval [data-result=axis-unit] {display:inline-flex;align-items:center;gap:4px}
+@media (max-width:800px) {
+  #results-space .r-frame {flex:none;height:clamp(240px,40dvh,410px)}
+  #results-space .r-frame .chart {height:100%}
+  #results-space .r-y-range {flex-basis:67px}
+  #results-space .r-y-range input,#results-space .r-y-range button {font-size:12px;padding-inline:2px}
+  #results-space .r-interval {width:100%;min-width:0}
+  #results-space .r-interval input {width:70px;min-width:0;flex:1}
 }

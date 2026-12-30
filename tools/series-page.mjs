@@ -32,7 +32,10 @@ try {
       };
       const exportFile = async label => {
         await result('export').click();
-        return download(result('downloads').getByRole('button',{name:label,exact:true}));
+        const item=result('downloads').getByRole('button',{name:label,exact:true});
+        if (!['SVG','PNG','PDF','TIFF'].includes(label)) return download(item);
+        await item.click();
+        return download(page.locator('#figure-save'));
       };
       const ready=()=>page.waitForSelector('.chart[aria-busy=false] svg');
       const chart=page.locator('.chart').first();
@@ -77,6 +80,14 @@ try {
       assert.match(pdf.toString('latin1'), /%PDF-/);
       const png = await exportFile('PNG');
       assert.equal(png.readUInt32BE(16), 1013);
+      await result('export').click();
+      await result('save-PNG').click();
+      await page.waitForFunction(()=>document.querySelector('#figure-paper').naturalWidth>0);
+      await page.fill('#figure-width','4');
+      await page.fill('#figure-height','3');
+      await page.selectOption('#figure-dpi','600');
+      const custom=await download(page.locator('#figure-save'));
+      assert.deepEqual([custom.readUInt32BE(16),custom.readUInt32BE(20)],[2400,1800]);
       assert.match(pdf.toString('latin1'), /\/MediaBox \[0 0 243 187\.2\]/);
       assert.doesNotMatch(pdf.toString('latin1'), /\/BaseFont/);
       assert.ok(await page.locator('[data-label=note] path').count() >= 10);
@@ -224,6 +235,8 @@ try {
       assert.ok((await page.locator('.r-view').first().boundingBox()).y>=header.y+header.height);
       assert.equal(await page.locator('.chart svg clipPath').count(),2);
       await axis('beta');
+      await fill('to',1);
+      await ready();
       await fill('point',.75);
       assert.equal(await page.locator('[data-result=point]').nth(1).inputValue(),'0.75');
       await shot('-compare');

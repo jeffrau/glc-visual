@@ -23,7 +23,7 @@ import sys
 import glc
 import matplotlib.pyplot as plt
 
-settings = ${pythonData({ name: logSource || name, free:!!logSource, traces, range: panel.x.range, yrange: panel.y.range, variable: panel.x.variable,
+settings = ${pythonData({ name: logSource || name, free:!!logSource, traces, xscale:panel.x.scale??1, yscale:panel.y.scale??1, range: panel.x.range, yrange: panel.y.range, variable: panel.x.variable,
     xlabel: panel.x.label, ylabel: panel.y.label, legend: panel.legend.show, grid: spec.style.grid })}
 r = glc.Result.load(sys.argv[1])
 s = r.series(settings["name"])
@@ -31,7 +31,9 @@ if isinstance(s, glc.ExactSeries):
     s = s.to_numeric()
 lo, hi = settings["range"]
 x = [lo + (hi-lo)*i/400 for i in range(401)]
-v = [1/t for t in x] if settings["variable"] == "T" else x
+v = [t/settings["xscale"] for t in x]
+if settings["variable"] == "T":
+    v = [1/t for t in v]
 fig, ax = plt.subplots(figsize=(${spec.size.width}, ${spec.size.height}), layout="constrained")
 for trace in settings["traces"]:
     if trace["kind"] == "data":
@@ -42,7 +44,7 @@ for trace in settings["traces"]:
         y = s.truncate(n).evaluate(v)
         if settings["free"]:
             y = [-a/t for a, t in zip(y, v)]
-        ax.plot(x, y, color=trace["color"], label=f"$n = {n}$")
+        ax.plot(x, [None if a is None else a*settings["yscale"] for a in y], color=trace["color"], label=f"$n = {n}$")
     elif trace["kind"] == "approximant":
         m, n = trace["m"], trace["n"]
         fit = (s.dlog_pade if trace["method"] == "dlog" else s.pade)(m, n)
@@ -59,7 +61,7 @@ for trace in settings["traces"]:
                 y.append(value)
             except (ValueError, RuntimeError):
                 y.append(None)
-        ax.plot(x, y, color=trace["color"], label=f"$[{m}/{n}]$")
+        ax.plot(x, [None if a is None else a*settings["yscale"] for a in y], color=trace["color"], label=f"$[{m}/{n}]$")
 ax.set(xlim=(lo, hi), xlabel=settings["xlabel"], ylabel=settings["ylabel"])
 if settings["yrange"]:
     ax.set_ylim(settings["yrange"])

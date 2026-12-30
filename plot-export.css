@@ -1,0 +1,14 @@
+/* Swim Studio's figure controls and responsive dialog are in studio/style.css.
+   Scale the vector preview to its paper ratio, independently of export DPI. */
+#figure-view {container-type:size}
+#figure-paper {width:min(100cqw,100cqh * var(--paper-ratio));height:auto}
+#figure-info {white-space:nowrap}
+#plot-export .figure-dims span {position:absolute;bottom:8px;right:10px;color:var(--muted);font-weight:400;pointer-events:none}
+#plot-export .figure-controls {border:none;margin:0}
+#plot-export .figure-segment button {min-width:0}
+#plot-export .figure-segment button[aria-pressed=true] {background:white;color:var(--ink)}
+@media(max-width:745px) {
+  #plot-export .figure-controls :is(input[type=number],select) {font-size:16px;min-height:38px}
+  #plot-export .figure-segment button {min-height:36px}
+  #plot-export .figure-checks label {min-height:32px}
+}

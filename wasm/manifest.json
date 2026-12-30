@@ -1,7 +1,7 @@
 {
-  "glc": "0.32.4",
-  "glcCommit": "8c4509b8d556260b5cd828c3603c167a83363a7a",
+  "glc": "0.32.5",
+  "glcCommit": "05d4ec3c56ff433f84cdd36db4d2e19c3b3fdfa2",
   "emscripten": "5.0.3",
-  "bytes": 7319803,
-  "sha256": "90678de5c70e802edebe8a03cadce17dad92fa6d0000e04dbf41d6274e83b978"
+  "bytes": 7332753,
+  "sha256": "a6df0b4ca0983b66da357ee70b9762ae20fe2b254dcc35712b406f87b51be4ef"
 }

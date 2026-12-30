@@ -1,3 +1,5 @@
+import {open_plot_export} from '../figure/plot-export.js';
+import {vertical_range} from '../figure/ranges.js';
 import {openWorkerResult} from '../series/analysis.js';
 import {interactiveFigure} from '../figure/figure.js';
 import {el,tex,coord,decimal,operatorTex} from '../ui/math.js';
@@ -37,6 +39,8 @@ function label(k) {
 
 export function dispersion({$,chart,entry,api,top,bottom,notice}) {
   const {data,record,run}=entry, saved=data.bands||[], plan=run?.studio?.plan;
+  let energyUnit=run?.studio?Units.energy:'';
+  let factor=run?.studio?Units.e:1;
   const worker=openWorkerResult(record);
   const tools=top.querySelector('.r-tools');
   tools.insertAdjacentHTML('beforeend','<label>Order <input data-result="order" type="number" min="0" step="1"></label>'+
@@ -108,8 +112,9 @@ export function dispersion({$,chart,entry,api,top,bottom,notice}) {
       path:positions.map(q=>({q:[...q,0,0].slice(0,3),label:''})),pathSteps:1
     },(options,samples)=>evaluate({options,samples}));
   }
-  let bands=[],figure,token=0,point=Math.floor(qs.length/2),activeOrder,activeCoupling;
+  let source_bands=[],bands=[],figure,token=0,point=Math.floor(qs.length/2),activeOrder,activeCoupling;
   const formats=['SVG','PDF','PNG','TIFF'];
+  const vertical=vertical_range($,limits=>draw(view.x,null,limits));
   function enable(on) {
     for (const ctrl of ['reset','band-csv','edit-path','structure','lines','channel','save-weights',...formats.map(k=>'save-'+k)]) $(ctrl).disabled=!on;
     if (!on) prev.disabled=next.disabled=true;
@@ -125,7 +130,7 @@ export function dispersion({$,chart,entry,api,top,bottom,notice}) {
     const table=$('energies');
     table.replaceChildren();
     const heading=table.createTHead().insertRow();
-    heading.append(el('th','Branch'),el('th','Energy'+(run?.studio?' (meV)':'')));
+    heading.append(el('th','Branch'),el('th','Energy'+(energyUnit?' ('+energyUnit+')':'')));
     const columns=weighted&&!scattering?visible:[];
     if (scattering) heading.append(tex('I_\\perp',el('th')));
     for (const k of columns) heading.append(tex('W_{'+operatorTex(probes[k].name)+'}',el('th')));
@@ -181,9 +186,10 @@ export function dispersion({$,chart,entry,api,top,bottom,notice}) {
     }));
     const spec={schema:1,id:'dispersion',name:weighted?'One-particle dynamical structure factor':'Dispersion',size:{width:7,height:4.35,unit:'in'},
       style:{fontSize:11},panels:[{id:'a',x:{range:xRange,variable:'q',label:weighted?'$'+symbol+'$':'',ticks:ticks.length?ticks:undefined},
-        y:{range:yRange,label:run?.studio?'$E$ (meV)':'$E$'},traces,annotations:[],legend:{show:false}}]};
+        y:{range:yRange,label:energyUnit?'$E$ ('+energyUnit+')':'$E$'},traces,annotations:[],legend:{show:false}}]};
     if (!figure) {
       figure=interactiveFigure(chart,spec,{
+        on_bounds:g=>vertical(g,!!view.y),
         resolve:source=>source.kind==='spectral-lines'?intensity:({x:distances,y:bands.map(s=>s.energies[source.branch])}),
         onChange:draw,onMarker:x=>pick(nearest(distances,x)),stepMarker:step=>pick(point+step),onError:notice,
         readoutTex:x=>{
@@ -199,6 +205,19 @@ export function dispersion({$,chart,entry,api,top,bottom,notice}) {
       });
     } else figure.update(spec);
     pick(point);
+  }
+  function convert_bands() {
+    bands=factor===1?source_bands:source_bands.map(p=>({...p,energies:p.energies.map(v=>v*factor)}));
+    neutron=neutronSpectrum(bands,data.input.dynamics?.probes,cartesianQs);
+  }
+  function refresh_units() {
+    const ratio=Units.e/factor;
+    energyUnit=Units.energy;
+    factor=Units.e;
+    if (!source_bands.length || ratio===1) return;
+    convert_bands();
+    figure.clearViews();
+    draw(view.x,null,view.y?.map(v=>v*ratio));
   }
   async function evaluate(next) {
     const n=order.valueAsNumber,lambda=coupling.valueAsNumber;
@@ -223,9 +242,9 @@ export function dispersion({$,chart,entry,api,top,bottom,notice}) {
         settings.paths={...settings.paths,[record.id]:next.options};
         api.savePath(entry,next.options).catch(notice);
       }
-      bands=resolved;
+      source_bands=resolved;
+      convert_bands();
       const probes=bands[0].probes??[];
-      neutron=neutronSpectrum(bands,data.input.dynamics?.probes,cartesianQs);
       const chosen=channel.value;
       // Keep automatically generated tensor components out of the UI.
       // Older manual three-component runs retain their individual probes.
@@ -267,7 +286,7 @@ export function dispersion({$,chart,entry,api,top,bottom,notice}) {
     }
   };
   $('band-csv').onclick=()=>{
-    const header=['h','k','l','lambda','order','branch','energy'];
+    const header=['h','k','l','lambda','order','branch',energyUnit&&energyUnit!=='meV'?'energy_'+Units.eCSV:'energy'];
     if (weighted&&projected()) {
       csv('neutron',[...header,'weight_unpolarized'],lines.flatMap((sample,i)=>sample.map(l=>
         [...positions[i],activeCoupling,activeOrder,l.bands.map(k=>k+1).join('+'),l.energy,l.weight])));
@@ -277,12 +296,8 @@ export function dispersion({$,chart,entry,api,top,bottom,notice}) {
           [...positions[i],activeCoupling,activeOrder,j+1,v,...visible.map(k=>p.probes[k].band_weights[j])])));
     }
   };
-  for (const format of formats) $('save-'+format).onclick=async()=>{
-    try {
-      const image=await figure.export(format,300);
-      api.download('dispersion.'+format.toLowerCase(),format==='SVG'?new Blob([image],{type:'image/svg+xml'}):image);
-    } catch(e){notice(e);}
-  };
+  for (const format of formats) $('save-'+format).onclick=()=>
+    open_plot_export({figure,format,name:'dispersion',download:api.download,notice,dpi:300});
   evaluate();
-  return {destroy(){token++;figure?.destroy();worker.destroy();}};
+  return {refresh_units,destroy(){token++;figure?.destroy();worker.destroy();}};
 }

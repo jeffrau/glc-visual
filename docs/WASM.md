@@ -1,6 +1,6 @@
 # Browser solver
 
-GLC Visual uses [GLC 0.32.4](https://github.com/jeffrau/glc/commit/8c4509b8d556260b5cd828c3603c167a83363a7a). The [manifest](../wasm/manifest.json) records the full public revision, Emscripten version, module size and SHA-256 digest. The worker checks the binary against the manifest and checks the version and revision returned by the module.
+GLC Visual uses [GLC 0.32.5](https://github.com/jeffrau/glc/commit/05d4ec3c56ff433f84cdd36db4d2e19c3b3fdfa2). The [manifest](../wasm/manifest.json) records the full public revision, Emscripten version, module size and SHA-256 digest. The worker checks the binary against the manifest and checks the version and revision returned by the module.
 
 ## Runtime
 
@@ -13,6 +13,8 @@ The model editor uses its own [crystallographic symmetry module](../SWIM-SYNC.md
 
 The standard solver uses `long double` with a 113-bit significand on wasm32. The build checks that precision at compile time. GLC writes floating results to JSON at binary64 precision. The optional native quad module, exact solver, XDiag, OpenMP and spglib are disabled. See [platform differences](DEVIATIONS.md).
 
+**Automatic** leaves the algorithm unspecified. GLC chooses the primary and static algorithms independently when needed. The fourth-order square Néel test checks that both use induced sites for a staggered onsite response with dispersion and that the hopping records and all series agree with the abstract graph calculation.
+
 ## Building
 
 The [build script](../tools/build-wasm.sh) uses an archive of the commit in `tools/glc-revision`. For this release Clang rejects `Job job{};` because a nested `Series` constructor is explicit. The script substitutes `auto job = Job();` only in the temporary archive and only for this revision. Recheck the workaround on every update.
@@ -21,6 +23,6 @@ The tested build uses Emscripten 5.0.3, CMake, Ninja, Eigen, Boost 1.93 and nloh
 
 ## Verification and timings
 
-Use [the local checks](../README.md#checks) after rebuilding. The benchmark exercises exception recovery and round trips for a square quantum antiferromagnet, a classical planar ferromagnet and a grouped dimer chain. The optional native check compares the first three neighbor shells of each lattice and example with the Crystal Geometry implementation in GLC 0.32.4. It runs all 16 Studio exports, the three benchmark scripts, a spatial planar calculation and a triangular thermal response above 100,000 clusters, compares algorithms, classical kernels, series names, orders, variables, normalizations and coefficients, and loads the grouped result in native GLC.
+Use [the local checks](../README.md#checks) after rebuilding. The benchmark exercises exception recovery and round trips for a square quantum antiferromagnet, a classical planar ferromagnet and a grouped dimer chain. The optional native check compares the first three neighbor shells of each lattice and example with the Crystal Geometry implementation in GLC 0.32.5. It runs all 16 Studio exports, the three benchmark scripts, a spatial planar calculation, a triangular thermal response above 100,000 clusters, unpolarized neutrons and a Néel Ising dispersion with staggered magnetization and susceptibility, compares algorithms, classical kernels, series names, orders, variables, normalizations and coefficients, and loads the grouped result in native GLC.
 
 For GLC 0.32.1, in five fresh local Chromium sessions per build, the median time from worker creation to readiness was 144 ms for the direct module and 1,978 ms for the previous Pyodide build of the same GLC revision. The order-nine square-lattice calculation took 473 ms and 598 ms respectively, measured across 15 warm requests per build. Both versions used the same local host and one worker. The measurements exclude public network latency and depend on machine load. Run the [browser benchmark](../benchmark.html) to measure the current build on your device.

@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="studio/glc.css">
   <link rel="stylesheet" href="calculation.css">
   <link rel="stylesheet" href="results.css">
+  <link rel="stylesheet" href="plot-export.css">
   <script type="importmap">{"imports":{"katex":"./vendor/katex.js"}}</script>
   <script defer src="studio/js/model.js"></script>
   <script defer src="studio/js/katex.min.js"></script>
@@ -130,7 +131,7 @@
       <label class="field">Length<select name="length"></select></label>
       <div class="row muted">Cartesian momentum<output id="units-momentum"></output></div>
       <label class="field">Energy<select name="energy"></select></label>
-      <p class="hint">These units apply to the model and calculation inputs. Results use the saved GLC units.</p>
+      <label class="field">Temperature<select name="temp"></select></label>
       <label class="field"><span id="field-unit-label">Field B</span><select name="field" aria-label="Magnetic field"></select></label>
       <label class="field">Angles<select name="angle"></select></label>
       <div class="unit-preview" aria-live="polite">

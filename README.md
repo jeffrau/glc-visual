@@ -27,6 +27,8 @@ Select spheres and bonds to edit them. Drag to rotate any model, including chain
 
 Choose **Plan calculation** to keep the lattice in view while editing **Expansion**, **Measurements** and **Solver**. **Inspect input** shows a summary and the native GLC request. **Save Python** exports a standalone calculation for a matching native installation. **Run** starts a worker. **Stop** terminates it. **Open saved** becomes available when the calculation input and solver build match a completed run.
 
+For Ising expansions, **Automatic** lets GLC choose an algorithm for the main calculation and a separate one for the static response. For example, the square Néel dispersion with staggered magnetization and susceptibility uses induced sites for both. **Run details** shows those choices and the number of finite static solves.
+
 For classical high-temperature calculations, **Automatic** uses vertex renormalization for supported uniform measurements. Adding equal-time covariances selects ordinary clusters. Choose **Interaction clusters** to use ordinary clusters for a uniform calculation as well. **Inspect input** shows the selected kernel.
 
 Define spin or moment projections with site weights, bond energies, tensor correlations or Hermitian onsite operators. The matrix editor supports site dimensions up to 32. Thermal runs support expectations, all or selected susceptibility pairs and equal-time covariances.
@@ -47,7 +49,11 @@ The order is fixed when you press **Run**. Reported cluster sizes can exceed the
 
 **History** shows the result size and a delete button on each row. Reopen any result without replacing the draft. Use **Undo** to restore the last deletion while History is open. **Clear all** asks for confirmation and removes every saved calculation in this browser for this origin, including any hidden by a search. It preserves the model draft. **Edit calculation** restores the saved inputs. **Compare** shows two results and links compatible plots. **Run details** includes solver diagnostics. Open a native result from disk or drop it onto the page. Select a companion `.json.sites.json` alongside a grouped result. The editor currently constructs individual spins. Grouped dimers, trimers, general local systems and NLCE remain outside this builder.
 
-Thermal plots open on $T$. Switch to $\beta$ beneath the series selector. Thermal ranges exclude negative $\beta$ and singular endpoints. The free energy is derived from the original log partition series, with its first Laurent power at −1. Studio inputs use meV and Å internally. Display preferences change the inputs’ presentation. Thermal plots for new Studio runs use energy units with $k_B=1$.
+Thermal plots open on $T$. The initial interval uses the bond tensors, coordination and spin variances, including $S(S+1)/3$ for quantum spins. The heat capacity and susceptibility coefficients can raise the lower temperature bound when corrections are large. This starting interval cannot establish convergence. **Reset** restores it. The free energy follows from the original log partition series, with first Laurent power −1.
+
+Edit either horizontal limit below the graph or the vertical limits beside it. The fields accept fractions and arithmetic. **Auto** fits the vertical range. Switch to $\beta$ beside the series selector. Thermal ranges exclude negative $\beta$ and singular endpoints.
+
+Use **Units** to display Studio temperatures in kelvin or as $k_BT$ in your energy unit. The $\beta$ axis uses the reciprocal energy unit. Switching units also rescales energy and susceptibility plots, dispersion and their readouts, preserving the physical interval. Studio stores inputs and series in the meV and Å convention. Coefficient tables, downloaded approximant data and GLC results retain that convention. Standalone GLC results keep their original units.
 
 **Add dispersion** requests the one-particle hopping series. A dynamical structure factor includes this series and the probe transitions. In **Results**, **Edit path** reevaluates the stored series without running another cluster expansion. Enter momenta or choose symmetry points, then drag rows or use the arrow keys on a handle to reorder them. Each saved result remembers its own path.
 
@@ -61,7 +67,9 @@ For individual probes, **One-particle spectrum** opens on **Dynamical structure 
 
 Drag a rectangle to zoom, middle-drag or Shift-drag to pan, or use one finger to pan and two to pinch. Right-click a plot for **Back**, **Zoom out** and **Reset view**. The marker links curves to numerical values and approximants. Select Padé cells to plot fits or inspect rejections. Dlog-Padé displays the logarithmic derivative. Spread among fits is not a statistical uncertainty.
 
-Partial sums run from light red to black, with black marking the highest order. **Figure** edits normalization, the palette, individual lines, labels, grid, legend and size. Use dollar signs around math. Add numeric CSV data with columns x,y and optional Δy or Δx,Δy. Export SVG, PDF, PNG, TIFF, plot code, the original GLC result or a compressed `.glcproj` archive. The plot script takes the saved GLC result path as its first argument.
+Partial sums run from light red to black, with black marking the highest order. **Figure** edits normalization, the palette, individual lines, labels, grid, legend and size. Use dollar signs around math. Add numeric CSV data in the displayed units with columns x,y and optional Δy or Δx,Δy.
+
+Choose **Export** and a figure format to preview the plot. Choose an APS column width, screen or slide preset, or enter your own dimensions. Adjust the grid and legend before saving PDF, SVG, PNG or TIFF. Raster exports support 300 and 600 dpi. Preview changes apply only to that download. You can also export plot code, the original GLC result or a compressed `.glcproj` archive. The plot script takes the saved GLC result path as its first argument.
 
 The header’s **Save** acts on the draft. **Export** in Results acts on the selected run. The draft uses local storage. Completed results, input snapshots and figure settings use IndexedDB in this browser and origin. History can reopen results from previous builds. Automatic reuse requires a matching build and input. Opening an archive creates an independent copy. Export anything you need to keep before clearing site data.
 

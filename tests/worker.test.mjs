@@ -104,8 +104,8 @@ test('automatic growth passes 100,000 clusters and respects independent count an
 test('Automatic evaluates a staggered Ising response and dispersion within a small cluster budget',async()=>{
   const {dispatch}=await loadRuntime();
   const run=await neelResponse();
-  const compute=(algorithm,order=4)=>{
-    const expansion={...run.expansion,order};
+  const compute=algorithm=>{
+    const expansion={...run.expansion};
     if (algorithm) expansion.algorithm=algorithm;
     return dispatch({op:'run',run:{...run,expansion}});
   };
@@ -114,8 +114,11 @@ test('Automatic evaluates a staggered Ising response and dispersion within a sma
     assert.equal(r.type,'done',r.error?.message);
     return JSON.parse(r.value.text);
   }
+  assert.equal(run.expansion.algorithm,undefined);
   const result=solve();
+  assert.equal(result.input.expansion.algorithm,undefined);
   assert.equal(result.algorithm,'sites');
+  assert.equal(result.static_calculation.algorithm,'sites');
   assert.equal(result.static_calculation.finite_solves,9);
   assert.equal(result.hopping.length,50);
   assert.equal(result.series.susceptibility_per_site.coefficients[2],4/27);

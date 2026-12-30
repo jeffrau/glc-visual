@@ -6,7 +6,6 @@ function input_factor(path) {
   if (/^(lo|hi|delta|pinning|mu|mf_tol|(?:b_)?y_(min|max))$/.test(path)||
       /^(groups\.\d+\.J|draft\.J|parts|anisotropy|manual_coord|exchange_coord|symmetry\.terms\.\d+\.values|draft\.values)(\.|$)/.test(path)) return Units.e;
   if (/^sites\.\d+\.field\./.test(path)) return Units.b;
-  if (path==='temperature') return Units.temp==='K'?1/kb_mev_per_k:Units.e;
   if (/^symmetry\.params\.[αβγ]$/.test(path)) return Units.a;
   if (/^(cell\.vectors\.|symmetry\.params\.[abc]$)/.test(path)||
       path.startsWith('position.')&&tab==='sites'&&coordinateMode==='cartesian') return model.units*Units.l;
@@ -64,7 +63,11 @@ function input_factor(path) {
       ensure(Number.isFinite(physical)&&physical>0,'Enter a positive model scale.');
       const prefs=selection();
       if (physical!==model.units) replace({...clone(model),units:physical},false,plan,prefs);
-      else {Units.set(prefs);persist();render();}
+      else {
+        Units.set(prefs);persist();
+        if (workspace==='results') resultsViewer.refresh_units();
+        else render();
+      }
       dialog.close();
     } catch (e) {error.textContent=e.message;error.hidden=false;}
   };

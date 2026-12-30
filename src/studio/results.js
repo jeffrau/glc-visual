@@ -1,6 +1,8 @@
 import {tex, typeset, el, operatorTex} from '../ui/math.js';
 import {tree, seriesName, defaultSeries} from '../io/results.js';
 import {rows} from '../series/evaluate.js';
+import {thermal_scale} from '../series/thermal-scale.js';
+import {display_units,energy_power} from '../series/display.js';
 import {preview} from '../series/plot.js';
 import {stopAnalysis} from '../series/analysis.js';
 import {dispersion, hasDispersion} from './dispersion.js';
@@ -174,7 +176,9 @@ function diagnostics(entry, box) {
   const peak=data.enumeration?.inventory_peak_bytes;
   const cap=data.input.limits?.max_clusters;
   const fields=[['Version','GLC '+data.software_version],['Revision',run?.revision?.slice(0,10)],
-    ['Algorithm',data.algorithm],['Clusters',data.cluster_count?.toLocaleString()],
+    ['Algorithm',data.algorithm],['Static response',data.static_calculation?.algorithm],
+    ['Static solves',data.static_calculation?.finite_solves?.toLocaleString()],
+    ['Clusters',data.cluster_count?.toLocaleString()],
     ['Cluster limit',cap!=null?cap.toLocaleString():peak!=null?'Automatic':null],
     ['Estimated peak inventory',peak==null?null:peak<1024?peak+' B':
       peak<2**20?(peak/1024).toFixed(1)+' KiB':(peak/2**20).toFixed(1)+' MiB'],
@@ -287,7 +291,11 @@ const figureSettings=String.raw`<div class="r-options" data-result="options" hid
     <small data-result="point-summary"></small><button class="small" data-result="clear-data" hidden>Remove data</button></div>
 </div>`;
 
-const chartHost='<div class="chart" aria-label="Plot. Right-click for Back, Zoom out or Reset. Drag a box to zoom, Shift or middle-drag to pan, click to move marker, double-click to reset. Drag and pinch on touchscreens."></div>';
+const chartHost='<div class="r-frame"><div class="r-y-range" data-result="vertical" hidden>'+
+  '<input type="text" data-result="y-max" aria-label="Y maximum" autocomplete="off">'+
+  '<input type="text" data-result="y-min" aria-label="Y minimum" autocomplete="off">'+
+  '<button class="small" data-result="fit-y" title="Fit the vertical range" aria-label="Reset vertical range" hidden>'+icon('undo')+'Auto</button></div>'+
+  '<div class="chart" aria-label="Plot. Right-click for Back, Zoom out or Reset. Drag a box to zoom, Shift or middle-drag to pan, click to move marker, double-click to reset. Drag and pinch on touchscreens."></div></div>';
 const chartHeader='<div class="r-tools"><select data-result="series" aria-label="Series"></select>';
 const graph=chartHeader+
   '<div class="switch" data-result="axis-select" role="group" aria-label="Horizontal variable"></div><select data-result="variable" hidden></select>'+
@@ -295,10 +303,11 @@ const graph=chartHeader+
   '<button data-result="reset" title="Reset both axes">'+icon('undo')+'Reset</button>'+
   '<button data-result="figure" aria-expanded="false">'+icon('figure')+'Figure</button></div>'+
   figureSettings+chartHost+
-  '<div class="r-under"><div><label>From <input type="number" step="any" data-result="from"></label>'+
-  '<label>To <input type="number" step="any" data-result="to"></label>'+
+  '<div class="r-under"><div><div class="r-interval" role="group" aria-label="Horizontal range">'+
+  '<span data-result="axis-unit"></span><input type="text" data-result="from" aria-label="X minimum" autocomplete="off">'+
+  ' to <input type="text" data-result="to" aria-label="X maximum" autocomplete="off"></div>'+
   '<label><input type="checkbox" data-result="evaluate"> Evaluate</label>'+
-  '<label data-result="at">at <input type="number" step="any" data-result="point"></label></div>'+
+  '<label data-result="at">at <input type="text" autocomplete="off" data-result="point"></label></div>'+
   '<output data-result="values"></output></div>';
 
 const numbers='<section class="r-box r-coeff"><div class="row"><h2>Coefficients</h2>'+
@@ -353,6 +362,7 @@ function viewer(api,entry,host,letter,history,choose,onChange,onMove) {
   heading(api,entry,host.querySelector('.r-head'),letter,history,choose);
   if (letter) $('title').prepend(el('span',letter,'r-letter'));
   const bands=hasDispersion(entry);
+  const scale=data.input.expansion?.kind==='high_temperature'?thermal_scale(data):1;
   const hiddenWeight=key=>bands&&data.dynamics&&/^one_particle_weight_q\d+_probe\d+/.test(key);
   const last=project.figures.findLast(f=>f.result===record.id && !hiddenWeight(f.series) && Object.hasOwn(data.series,f.series))?.series;
   let active, selected=last || (bands?'@dispersion':defaultSeries(data));
@@ -400,12 +410,14 @@ function viewer(api,entry,host,letter,history,choose,onChange,onMove) {
     $('per').onchange=()=>onChange(alternate);
     if (/_per_(site|cell)$/.test(name)) badge.append(' · per '+per);
     coefficients($,series,name,api);
+    if (entry.run?.studio && Units.energy!=='meV') $('known').append(' · meV basis');
     function options(show) {
       $('figure').setAttribute('aria-expanded',show);
       $('options').hidden=!show;
     }
     $('figure').onclick=()=>options($('options').hidden);
-    active=preview(series,{$,chart,...description,unit:entry.run?.studio?'meV':'',result:record.id,name,record,project,
+    active=preview(series,{$,chart,...description,display:display_units(entry.run?.studio?Units:null),scale,
+      power:energy_power(name,entry.run?.measurements),result:record.id,name,record,project,
       download:api.download,notice, link:onMove,
       save:spec=>{
         project.figures=[...project.figures.filter(f=>f.id!==spec.id),spec];
@@ -417,6 +429,11 @@ function viewer(api,entry,host,letter,history,choose,onChange,onMove) {
   return {
     data,entry,show,
     get name(){return selected;},
+    refresh_units(){
+      if (!entry.run?.studio) return;
+      if (active.refresh_units) active.refresh_units();
+      else show(selected);
+    },
     get position(){return active?.position;},
     move(...args){active?.move?.(...args);},
     destroy(){active?.destroy();}
@@ -498,5 +515,11 @@ export function createResults(api) {
     const entry=await api.current();
     if (seq===generation) display(entry);
   }
-  return {render,leave};
+  function refresh_units() {
+    for (const view of views) view.refresh_units();
+    if (views.length===2 && views[0].position && views[1].position &&
+        same(views[0].data.series[views[0].name],views[1].data.series[views[1].name]) &&
+        !!views[0].entry.run?.studio===!!views[1].entry.run?.studio) views[1].move(...views[0].position);
+  }
+  return {render,leave,refresh_units};
 }
