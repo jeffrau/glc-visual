@@ -14,6 +14,7 @@
     "accepted_extensions": 60631,
     "candidate_extensions": 180391,
     "deferred_onsite_sources": true,
+    "inventory_peak_bytes": 5231856,
     "worker_threads": 1
   },
   "enumeration_reduction": "translation classes",
@@ -150,7 +151,7 @@
   },
   "model": "Square Heisenberg antiferromagnet",
   "phase_seconds": {
-    "enumeration": 0.127232206
+    "enumeration": 0.131646052
   },
   "schema_version": 1,
   "series": {
@@ -354,7 +355,7 @@
     }
   },
   "sites_per_cell": 1,
-  "software_version": "0.32.3",
+  "software_version": "0.32.4",
   "source_convention": "H(source)=H-source*Q; susceptibility=d<Q>/d(source)",
   "spin_reversal": {
     "enabled": true,

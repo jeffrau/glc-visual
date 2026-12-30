@@ -37,6 +37,17 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(result.susceptibility("mz").coefficients, (0, .25, -.25, .125))
         self.assertEqual(spec, original)
 
+    def test_inventory_limits(self):
+        spec = example("square")
+        for cap in (None, 125000):
+            spec["expansion"]["limits"] = {"max_clusters": cap}
+            limits = bridge.calculation(spec).request()["limits"]
+            self.assertEqual(limits["max_support_workspace_bytes"], 2**30)
+            if cap is None:
+                self.assertNotIn("max_clusters", limits)
+            else:
+                self.assertEqual(limits["max_clusters"], cap)
+
     def test_ground_state_expansions(self):
         for kind, options in [
             ("high_field", {"reference_fields": [[0, 0, 2]]}),

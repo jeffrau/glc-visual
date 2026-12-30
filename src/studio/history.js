@@ -1,4 +1,4 @@
-import {persist, recent, getResult} from '../core/database.js';
+import {persist, recent, getResult, clearHistory} from '../core/database.js';
 import {makeProject, resultRecord, pack, unpack} from '../core/store.js';
 import {readResult} from '../io/results.js';
 
@@ -86,6 +86,15 @@ export function createHistory({manifest,go,download,error}) {
   }
   return {
     history,get,open,remove,
+    async clearAll() {
+      const entries=await history();
+      await clearHistory().catch(err=>{
+        if (entries.some(item=>!volatile.has(item.key))) throw err;
+      });
+      for (const entry of entries) deleted.add(entry.id);
+      volatile.clear();
+      current=null;select(null);
+    },
     async current() {
       if(current) return current;
       const list=await history();
@@ -103,6 +112,12 @@ export function createHistory({manifest,go,download,error}) {
       const hit=(await history()).find(({run})=>run?.status==='complete'&&
         run.revision===manifest.glcCommit&&run.solver===manifest.sha256&&run.input===input);
       return hit?()=>open(hit.id):null;
+    },
+    async savePath({key,id,record},path) {
+      if (deleted.has(id)) return;
+      const {project}=await get(id);
+      project.settings.paths={...project.settings.paths,[record.id]:path};
+      if (!deleted.has(id)) await write(key,project);
     },
     async saveFigure({key,id},figure) {
       if(deleted.has(id)) return;

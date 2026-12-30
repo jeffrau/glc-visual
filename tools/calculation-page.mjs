@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {chromium,firefox,webkit} from 'playwright';
+import {triangularResponse} from './node-runtime.mjs';
 import {serve} from './serve.mjs';
 
 async function exercise(browser,url) {
@@ -36,11 +37,28 @@ async function exercise(browser,url) {
   await enter('Expansion order',1);
   assert.ok(await editor.locator('#calc-run').isDisabled());
   await enter('Expansion order',3);
+  await click('Solver');
+  assert.equal(await input('Maximum clusters').getAttribute('placeholder'),'Automatic');
+  await enter('Maximum clusters',1);
+  await click('Run');
+  await editor.getByRole('button',{name:'Edit limit'}).waitFor();
+  assert.match(await page.locator('#feedback').innerText(),/limit of 1 cluster.*Automatic/);
+  await click('Edit limit');
+  assert.ok(await input('Maximum clusters').evaluate(el=>el===document.activeElement));
+  await input('Maximum clusters').fill('');
+  await input('Maximum clusters').press('Enter');
+  // A short calculation can finish before the browser dispatches Stop.
+  await click('Expansion');
+  await enter('Expansion order',11);
   await click('Run');
   await click('Stop');
   await page.locator('#calc-run').waitFor();
   assert.match(await page.locator('#feedback').innerText(),/stopped/);
 
+  await enter('Expansion order',3);
+  const automatic=await inspect();
+  assert.ok(!Object.hasOwn(automatic.limits,'max_clusters'));
+  assert.equal(automatic.limits.max_support_workspace_bytes,2**30);
   await click('Measurements');
   await select('Site selection','alt');
   await click('Add operator');
@@ -76,29 +94,51 @@ async function exercise(browser,url) {
 
   await click('Expansion');
   await select('Expansion','ising');
-  await select('Auxiliary shift','site');
-  await enter('Shift A','1/2');
-  await enter('Shift B','1/2');
+  await select('Auxiliary field mode','site');
+  await enter('Auxiliary field A','1/2');
+  await enter('Auxiliary field B','1/2');
   await click('Measurements');
-  await input('One-particle excitations').check();
-  await enter('Intervals per segment',4);
-  await enter('Label 2','M');
-  await input('Reorder point 2').press('ArrowUp');
-  assert.equal(await input('Label 1').inputValue(),'M');
-  await input('Reorder point 1').dragTo(input('Reorder point 2'));
-  assert.equal(await input('Label 2').inputValue(),'M');
+  await click('Add expectation');
+  await click('Add Bond correlation');
+  assert.equal(await input('Operator type').inputValue(),'bond');
+  await click('Done');
+  await click('Remove Expectation value B1');
+  await click('Add dispersion');
+  assert.equal(await input('Intervals per segment').count(),0);
   const ising=await inspect();
   assert.deepEqual(ising.expansion.auxiliary_field,[.5,.5]);
-  assert.equal(ising.expansion.momenta.length,5);
+  assert.equal(ising.expansion.momenta,undefined);
   await run();
   await results.locator('[data-result=energies] tbody').waitFor();
-  assert.equal(await results.locator('[data-result=seek]').getAttribute('max'),'4');
+  const pathButton=results.getByRole('button',{name:'Edit path'});
+  const pathInput=name=>results.getByLabel(name,{exact:true});
+  const setPath=async(label,value)=>{
+    await pathInput(label).fill(value);
+    await pathInput(label).press('Enter');
+  };
+  await pathButton.click();
+  await setPath('Intervals per segment','4');
+  await setPath('Label 2','M');
+  await pathInput('Reorder point 2').press('ArrowUp');
+  assert.equal(await pathInput('Label 1').inputValue(),'M');
+  await pathInput('Reorder point 1').dragTo(pathInput('Reorder point 2'));
+  assert.equal(await pathInput('Label 2').inputValue(),'M');
+  await results.getByRole('button',{name:'Apply path'}).click();
+  await results.locator('[data-result=band-caption][data-count="5"]').waitFor();
+  await page.waitForFunction(async()=>{
+    const {recent}=await import('/src/core/database.js');
+    return (await recent()).some(({project})=>
+      Object.values(project.settings.paths||{}).some(p=>p.pathSteps===4));
+  });
+  await page.reload();
+  await results.locator('[data-result=band-caption][data-count="5"]').waitFor();
   await edit();
 
   await select('Expansion','high_field');
   await select('Reference fields','custom');
   await click('Measurements');
-  await input('Dynamical structure factor').check();
+  await click('Add dynamical structure factor');
+  await click('Use mz');
   await click('Along x');
   const high=await inspect();
   assert.deepEqual(high.expansion.reference_fields,[[0,0,1],[0,0,-1]]);
@@ -112,19 +152,60 @@ async function exercise(browser,url) {
   await run();
   await results.locator('[data-result=energies] tbody').waitFor();
   assert.equal(await results.locator('[data-result=energies] thead th').count(),3);
-  await edit();
+  assert.equal(await results.locator('[data-result=structure]').getAttribute('aria-pressed'),'true');
+  assert.equal(await results.locator('option[value^=one_particle_weight]').count(),0);
+  await results.locator('[data-result=lines]').click();
+  await results.locator('[data-result=structure]').click();
   await page.setViewportSize({width:360,height:780});
+  await pathButton.click();
+  await setPath('Intervals per segment','8');
+  await results.getByRole('button',{name:'Apply path'}).click();
+  await results.locator('[data-result=band-caption][data-count="9"]').waitFor();
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await edit();
   await click('Measurements');
-  assert.equal(await input('Label 2').inputValue(),'M');
-  assert.equal(await input('Intervals per segment').inputValue(),'4');
-  await enter('Intervals per segment',8);
-  await page.reload();
-  await click('Measurements');
-  assert.equal(await input('Intervals per segment').inputValue(),'8');
-  assert.equal(await page.locator('#calc-reuse').isVisible(),false);
+  assert.equal(await input('Intervals per segment').count(),0);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
 
   await page.setViewportSize({width:1250,height:830});
+  await page.click('nav a[href="#model"]');
+  await page.click('#examples');
+  await page.click('[data-example=kitaev]');
+  await page.click('[data-act=calculate]');
+  await click('Measurements');
+  await click('Add dynamical structure factor');
+  await click('Use mz');
+  await click('Along x');
+  await click('Done');
+  await click('Add spectral probe');
+  await click('Add Spin projection');
+  await click('Along z');
+  await click('Done');
+  await run();
+  await results.locator('[data-result=band-caption][data-count="97"]').waitFor();
+  const chart=results.locator('.chart');
+  const ready=()=>results.locator('.chart[aria-busy=false] svg').waitFor();
+  await ready();
+  assert.equal(await results.locator('[data-result=structure]').getAttribute('aria-pressed'),'true');
+  assert.equal(await results.locator('[data-result=series] option').count(),2);
+  assert.ok(await chart.locator('circle').count()>100);
+  const channel=results.getByLabel('Spectral probe');
+  assert.deepEqual(await channel.locator('option').allTextContents(),['mx','mz']);
+  await channel.selectOption('1');
+  await ready();
+  await pathButton.click();
+  await setPath('Intervals per segment','2');
+  await results.getByRole('button',{name:'Apply path'}).click();
+  await results.locator('[data-result=band-caption][data-count="9"]').waitFor();
+  await ready();
+  assert.equal(await channel.inputValue(),'1');
+  await chart.locator('.marker').press('ArrowRight');
+  assert.equal(await results.locator('[data-result=band-caption]').textContent(),'Point 6 of 9');
+  assert.equal(await results.locator('[data-result=energies] thead th').count(),4);
+  await results.locator('[data-result=lines]').click();
+  await ready();
+  assert.equal(await results.locator('[data-result=energies] thead th').count(),2);
+
   await page.click('nav a[href="#model"]');
   await page.click('#examples');
   await page.click('[data-example=planar]');
@@ -145,6 +226,23 @@ async function exercise(browser,url) {
   await click('Measurements');
   await input('Equal-time covariances').check();
   await checkClassical('xy_currents','clusters');
+  await page.click('nav a[href="#model"]');
+  await page.setInputFiles('#file',{name:'triangular.json',mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify(await triangularResponse()))});
+  await page.locator('#title').filter({hasText:'Triangular Heisenberg antiferromagnet'}).waitFor();
+  await page.click('[data-act=calculate]');
+  await click('Solver');
+  await enter('Support workspace',1);
+  await click('Run');
+  await click('Edit limit');
+  assert.ok(await input('Support workspace').evaluate(el=>el===document.activeElement));
+  await enter('Support workspace',1024);
+  await run();
+  await results.locator('[data-result=details] > summary').click();
+  const facts=await results.locator('.r-facts').innerText();
+  assert.match(facts,/Clusters 130,?252/);
+  assert.match(facts,/Cluster limit Automatic/);
+  assert.match(facts,/Estimated peak inventory .* MiB/);
   assert.deepEqual(errors,[]);
 }
 

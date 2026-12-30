@@ -56,7 +56,8 @@ function showReference() {
     details+='<div class="row reference-direction">'+btn('editDirection','<span>'+esc(s.name)+'</span> · '+math_coord(preview,'n'),'small',
       'title="'+esc(s.name+' · '+coord(s.order))+'"')+
       '<div class="inline">'+btn('reverseSite:'+site,icon('flipSpin')+'Flip','small','aria-label="Flip reference direction"')+
-      btn('align','Apply to all','small',model.sites.length<2?'disabled':'')+'</div></div>';
+      btn('align',plan.kind==='high_field'?'Copy field to all':'Copy direction to all','small',
+        model.sites.length<2?'disabled':'title="Copy from '+esc(s.name)+' to every site"')+'</div></div>';
   }
   patch($('order-tools'),'<div class="row"><h2>Reference</h2>'+choice+'</div>'+details);
 }

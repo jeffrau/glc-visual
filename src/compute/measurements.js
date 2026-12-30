@@ -55,7 +55,9 @@ export function restoreMeasurements(items,thermal) {
       for (const [name,op] of Object.entries(item.probes)) probes.set(name,op);
     }
   }
-  state.probes=Array.from(probes,([name,operator])=>({name,operator}));
+  const spectral=items.find(q=>q.kind==='dynamical_structure_factor')?.probes;
+  state.probes=Array.from(probes,([name,operator])=>spectral?
+    {name,operator,spectral:Object.hasOwn(spectral,name)}:{name,operator});
   if (thermal && items.some(q=>q.kind==='expectation')) {
     const names=[...probes.keys()];
     const full=items.filter(q=>q.kind==='observable').map(q=>q.name);
@@ -75,10 +77,15 @@ export function compatible(op,m) {
   return true;
 }
 
+// Older plans attached every operator to the dynamical structure factor.
+export const isSpectral=(p,probe)=>p.dsf && probe.spectral!==false;
+export const isActive=(p,probe)=>p.kind==='high_temperature'||isSpectral(p,probe)||
+  p.mean===probe.name||p.field===probe.name;
+
 export function requests(state,m,exp) {
   const {probes,response,covariance,excitation,dsf}=state;
   const thermal=exp.kind==='high_temperature', items=[];
-  const entries=probes.filter(p=>thermal || dsf || state.mean===p.name || state.field===p.name);
+  const entries=probes.filter(p=>thermal || isSpectral(state,p) || state.mean===p.name || state.field===p.name);
   if (new Set(entries.map(p=>p.name)).size!==entries.length) throw new Error('Give each operator a distinct name.');
   for (const {name,operator:op} of entries) {
     if (!name.trim()) throw new Error('Name each operator in Measurements.');
@@ -108,8 +115,9 @@ export function requests(state,m,exp) {
     if (excitation||dsf) items.push(exp.kind==='local_product'
       ? {kind:'excitations',levels:'lowest_multiplet'} : {kind:'excitations'});
     if (dsf) {
-      if (!probes.length) throw new Error('Add a probe to measure the dynamical structure factor.');
-      items.push({kind:'dynamical_structure_factor',probes:Object.fromEntries(probes.map(p=>[p.name,p.operator]))});
+      const selected=probes.filter(p=>isSpectral(state,p));
+      if (!selected.length) throw new Error('Add an operator to measure a spectral weight.');
+      items.push({kind:'dynamical_structure_factor',probes:Object.fromEntries(selected.map(p=>[p.name,p.operator]))});
     }
   }
   return items;

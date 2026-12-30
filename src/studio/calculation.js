@@ -1,15 +1,16 @@
 import {reuseSolver} from '../series/analysis.js';
 import {createClient} from '../compute/client.js';
 import {runScript} from '../compute/scripts.js';
-import {formula} from '../compute/measurements.js';
+import {formula,isActive} from '../compute/measurements.js';
 import {coord,operatorTex} from '../ui/math.js';
 import {algorithmsFor,budgets,methods,specification} from './plan.js';
-import {measurements,selection,currentProbe,bindPointOrder} from './measurement-editor.js';
-import {controls,esc,math,row,section,hint,eq,count} from './calculation-fields.js';
+import {measurements,selection,bindPointOrder} from './measurement-editor.js';
+import {controls,esc,math,row,section,hint,eq} from './calculation-fields.js';
 export {defaultPlan,planFromRun,specification,validatePlan} from './plan.js';
 
 const $=id=>document.getElementById(id);
 const MiB=2**20;
+const limitText=n=>n.toLocaleString('en-US');
 const tabs=['Expansion','Measurements','Solver'];
 const thermal=p=>p.kind==='high_temperature';
 const classical=m=>m.sites.some(s=>s.kind!=='spin');
@@ -25,14 +26,17 @@ function reference(ui,p,m,studio,back) {
   if (ising) {
     const local=Array.isArray(p.auxiliary_field);
     const shifted=local?p.auxiliary_field.some(Boolean):!!p.auxiliary_field;
-    content+=eq(shifted?'H_0=H_{\\mathrm{diag}}-\\sum_i t_i\\,\\hat{\\mathbf n}_i\\cdot\\mathbf S_i':
-      'H_0=H_{\\mathrm{diag}}');
-    content+=row('Auxiliary shift ('+unit()+')',select('Auxiliary shift',[['all','Uniform'],['site','Per site']],
-      local?'site':'all',mode=>{
-        p.auxiliary_field=mode==='site'?m.sites.map(()=>p.auxiliary_field):p.auxiliary_field[0]??0;
-      }));
-    if (!local) content+=row(math('t'),num('Auxiliary field',energy(p.auxiliary_field),v=>p.auxiliary_field=v/Units.e));
-    else if (p.auxiliary_field.length!==m.sites.length) content+=button('Reset shifts',()=>p.auxiliary_field=m.sites.map(()=>0),'small');
+    const aux=local?'h_{\\mathrm{aux},i}':'h_{\\mathrm{aux}}';
+    content+=eq('S_i^\\parallel = \\hat{\\mathbf n}_i\\cdot\\mathbf S_i')+
+      hint('Keep the terms diagonal in the local spin basis at '+math('\\lambda=0')+
+        '. Restore the full Hamiltonian at '+math('\\lambda=1')+'.')+
+      row('Auxiliary field ('+unit()+')',select('Auxiliary field mode',[['all','Uniform'],['site','Per site']],
+        local?'site':'all',mode=>{
+          p.auxiliary_field=mode==='site'?m.sites.map(()=>p.auxiliary_field):p.auxiliary_field[0]??0;
+        }));
+    if (!local) content+=row(math(aux),num('Auxiliary field',energy(p.auxiliary_field),v=>p.auxiliary_field=v/Units.e));
+    else if (p.auxiliary_field.length!==m.sites.length) content+=button('Reset fields',()=>p.auxiliary_field=m.sites.map(()=>0),'small');
+    if (shifted) content+=eq('H_{\\mathrm{aux}}(\\lambda)=-(1-\\lambda)\\sum_i '+aux+' S_i^\\parallel');
   } else {
     content+=row('Reference fields',select('Reference fields',[['custom','Independent'],['physical','Physical onsite terms']],
       p.customField?'custom':'physical',v=>p.customField=v==='custom'));
@@ -43,9 +47,9 @@ function reference(ui,p,m,studio,back) {
     const local=ising&&Array.isArray(p.auxiliary_field);
     const heading=ising?math('\\hat{\\mathbf n}_i'):math('\\mathbf h_i')+' ('+unit()+')';
     content+='<div class="calc-reference"><div class="muted"><span>Site</span><span>'+heading+'</span>'+
-      (local?math('t_i'):'')+'</div>'+studio.sites.map((s,i)=>{
+      (local?math('h_{\\mathrm{aux},i}'):'')+'</div>'+studio.sites.map((s,i)=>{
         const v=ising?s.order:s.order.map(x=>energy(x*(s.referenceStrength??1)));
-        const shift=local?num('Shift '+s.name,energy(p.auxiliary_field[i]??0),t=>p.auxiliary_field[i]=t/Units.e):'';
+        const shift=local?num('Auxiliary field '+s.name,energy(p.auxiliary_field[i]??0),t=>p.auxiliary_field[i]=t/Units.e):'';
         return '<div><span>'+esc(s.name)+'</span><span>'+math(coord(v))+'</span>'+shift+'</div>';
       }).join('')+'</div>';
   }
@@ -64,7 +68,7 @@ function expansion(ui,p,m,studio,back,openMeasurements) {
   const outputs=thermal(p)?[
     ['Free energy','F'],['Energy','E'],['Heat capacity','C/k_{\\mathrm B}'],['Entropy','S/k_{\\mathrm B}']
   ]:[['Ground-state energy','E_0']];
-  const active=p.probes.filter(probe=>thermal(p)||p.dsf||[p.mean,p.field].includes(probe.name));
+  const active=p.probes.filter(probe=>isActive(p,probe));
   if (thermal(p)&&active.length) {
     if (p.response==='all'||p.response==='diagonal'||(p.response==='selected'&&p.pairs.length)) {
       outputs.push(['Susceptibility',active.length===1?'\\chi_{'+operatorTex(active[0].name)+'}':'\\chi_{ab}']);
@@ -78,9 +82,9 @@ function expansion(ui,p,m,studio,back,openMeasurements) {
   }
   const outputList=outputs.map(([title,source])=>row(title,math(source))).join('');
   const probes=active.map(probe=>button('<span class="calc-formula">'+math(formula(probe))+'</span>'+icon('right'),
-    ()=>{p.selected=p.probes.indexOf(probe);openMeasurements();},'line-item','Edit '+probe.name)).join('');
+    ()=>{p.selected=p.probes.indexOf(probe);openMeasurements(probe);},'line-item','Edit '+probe.name)).join('');
   return top+reference(ui,p,m,studio,back)+section('Measurements',outputList+
-    (probes?'<div class="calc-list">'+probes+'</div>':''),button('Edit '+icon('right'),openMeasurements,'small','Edit measurements'));
+    (probes?'<div class="calc-list">'+probes+'</div>':''),button('Edit '+icon('right'),()=>openMeasurements(),'small','Edit measurements'));
 }
 
 function solver(ui,p,m,manifest) {
@@ -91,28 +95,51 @@ function solver(ui,p,m,manifest) {
   if (!Object.hasOwn(choices,key)) rows.push([key,'Unavailable',true]);
   const settings=section('Solver settings',row('Algorithm',select('Algorithm',rows,key,v=>p.algorithms[p.kind]=v))+
     row('Execution','<span>WebAssembly · 1 thread</span>')+
-    row('Arithmetic','<span>Floating point</span>')+
+    row('Arithmetic','<span>Floating point · 113-bit significand</span>')+
+    hint('This browser build supports one worker thread and one arithmetic mode.')+
     hint('GLC receives every bond and site explicitly. Symmetry in Model constrains the inputs.'),
     '<span class="muted">GLC '+esc(manifest.glc)+'</span>');
-  const caps=[['max_clusters','Maximum clusters'],['max_states','Maximum states']].map(([k,label])=>
+  const limits=[['max_clusters','Maximum clusters','Automatic']];
+  if (!classical(m)) limits.push(['max_states','Maximum states','No explicit cap']);
+  const caps=limits.map(([k,label,placeholder])=>
     row(label,num(label,p.limits[k],v=>{if(v==null) delete p.limits[k];else p.limits[k]=v;},
-      {integer:true,min:1,optional:true}))).join('');
+      {integer:true,min:1,optional:true,placeholder}))).join('');
   const memory=budgets.map((k,i)=>{
     const label=i?'Local workspace':'Support workspace';
     return row(label+' (MiB)',num(label,(p.limits[k]??1024*MiB)/MiB,v=>p.limits[k]=v*MiB,
       {integer:true,min:1,max:1024}));
   }).join('');
-  return settings+section('Enumeration limits',caps+hint('Leave a limit blank to use the GLC default.'))+
-    section('Memory',memory+hint('Each workspace can use up to 1024 MiB. Total memory use also includes the solver and the result.'));
+  return settings+section('Enumeration limits',caps+hint('Automatic uses the support memory budget. Enter a count to add a ceiling, or clear it to return to Automatic.'))+
+    section('Memory',memory+hint('The support budget covers estimated cluster storage. Each workspace allows up to 1,024 MiB. Total browser memory use can be higher.'));
 }
 
-function preview(tab,p,m) {
-  const probe=tab===1&&currentProbe(p);
-  const summary=probe?formula(probe):thermal(p)?
-    '\\ln Z=\\sum_{j=0}^{'+p.order+'}a_j\\beta^j+\\mathcal O(\\beta^{'+(p.order+1)+'})':
-    'H(\\lambda)=(1-\\lambda)H_0+\\lambda H';
-  return '<span class="calc-formula">'+math(summary)+'</span>'+
-    '<span class="muted">'+count(m.sites.length,'site')+' · '+count(m.bonds.length,'bond')+'</span>';
+export function progressText(run,{size,count}) {
+  // The callback describes an enumeration level. An order-n response
+  // can use more than n insertions and can start a second enumeration.
+  const method=run.expansion.algorithm;
+  if (method==='virtual') return 'Level '+size+' · '+limitText(count)+' nodes';
+  if (method==='abstract_graphs') return 'Graph size '+size+' · '+limitText(count)+' graphs';
+  return 'Cluster size '+size+' · '+limitText(count)+' reported at this size';
+}
+
+export function limitError(run,message) {
+  const {order,limits={}}=run.expansion;
+  if (/exceeds? max_clusters\b/.test(message)&&limits.max_clusters!=null) {
+    const n=limits.max_clusters;
+    return {label:'Maximum clusters',text:'Order '+order+' exceeded your limit of '+
+      limitText(n)+(n===1?' cluster':' clusters')+'. Clear Maximum clusters in Solver for Automatic, or enter a higher count.'};
+  }
+  if (/exceeds? max_states\b/.test(message)&&limits.max_states!=null)
+    return {label:'Maximum states',text:'Exceeded the limit of '+limitText(limits.max_states)+
+      ' states. Increase Maximum states in Solver or lower the expansion order.'};
+  const support=/\bmax_support_workspace_bytes\b|(?:support inventory|linked weights|simple blocks|static orbit images) exceeds workspace budget/.test(message);
+  if (support || /\bmax_local_workspace_bytes\b/.test(message)) {
+    const label=support?'Support workspace':'Local workspace';
+    const size=(limits[budgets[support?0:1]]??1024*MiB)/MiB;
+    const advice=size<1024?'Increase '+label+' in Solver or lower the expansion order.':
+      'This is the browser maximum. Lower the expansion order or request fewer measurements.';
+    return {label,text:'Order '+order+' exceeded the '+limitText(size)+' MiB '+label.toLowerCase()+'. '+advice};
+  }
 }
 
 export function createCalculation(api) {
@@ -128,23 +155,25 @@ export function createCalculation(api) {
     feedback.classList.toggle('error',error);
   }
   function changeTab(i) {
-    state.tab=i;state.adding=false;
+    state.tab=i;state.adding=false;state.editing=null;
     panel.scrollTop=0;
   }
   function back() {api.go('model');}
   function renderProgress() {
     if (!job||!here()) return;
-    const label=foot.querySelector('.run-progress .row>span');
+    const label=foot.querySelector('.run-stage');
     if (!label) return;
     label.textContent=job.stage;
-    foot.querySelector('.progress-time').textContent=((performance.now()-job.started)/1000).toFixed(1)+' s';
+    foot.querySelector('.run-level').textContent=job.level;
+    foot.querySelector('.progress-time').textContent='Elapsed '+((performance.now()-job.started)/1000).toFixed(1)+' s';
   }
   function stop() {
     if (job&&!job.saving) {client?.close();client=null;}
   }
   function footer() {
-    if (job) return '<div class="run-progress" role="status"><div class="row"><span></span><span class="progress-time"></span></div>'+
-      '<progress aria-label="Calculating"></progress></div>'+ui.button('Stop',stop,'','',job.saving?'disabled':'');
+    if (job) return '<div class="run-progress"><div class="row"><strong>Order '+job.run.expansion.order+
+      '</strong><span class="progress-time"></span></div><div class="run-stage" role="status"></div>'+
+      '<div class="run-level"></div></div>'+ui.button('Stop',stop,'','',job.saving?'disabled':'');
     return ui.button('Back to model',back)+
       '<button type="button" id="calc-reuse" class="small" hidden>Open saved</button>'+
       ui.button(icon('play')+'Run',()=>execute('run'),'primary','Run','id="calc-run" data-act="run"');
@@ -167,7 +196,8 @@ export function createCalculation(api) {
   }
   function progress(event) {
     if (job&&event.type==='progress') {
-      job.stage='Size '+event.size+' · '+event.count.toLocaleString()+(event.count===1?' class':' classes');
+      job.stage=job.run.measurements.some(m=>m.kind==='static_response')?'Static response and ground state':'Computing the expansion…';
+      job.level=progressText(job.run,event);
       renderProgress();
     }
   }
@@ -176,7 +206,7 @@ export function createCalculation(api) {
     let failure;
     try {
       const run=currentSpec(),snapshot=structuredClone(api.snapshot());
-      job={started:performance.now(),stage:'Starting GLC…',saving:false};
+      job={run,level:'',started:performance.now(),stage:'Starting GLC…',saving:false};
       job.timer=setInterval(renderProgress,300);
       render();
       client??=createClient(progress);
@@ -188,7 +218,7 @@ export function createCalculation(api) {
         report=reply;
         reportInput=JSON.stringify(run);
       } else {
-        job.stage='Saving result…';
+        job.stage='Saving result…';job.level='';
         job.saving=true;
         renderProgress();
         if (here()) foot.querySelector('button').disabled=true;
@@ -201,13 +231,24 @@ export function createCalculation(api) {
       failure=e;
       client?.close();client=null;
     } finally {
+      const limit=failure&&job&&limitError(job.run,failure.message);
       clearInterval(job?.timer);
       job=null;
       if (here()) {
         render();
-        if (failure) status(failure.name==='AbortError'?'Calculation stopped.':failure.message,failure.name!=='AbortError');
+        if (limit) {
+          status(limit.text,true);
+          const edit=document.createElement('button');
+          edit.type='button';edit.className='small';edit.textContent='Edit limit';
+          edit.onclick=()=>{
+            changeTab(2);render();
+            const field=panel.querySelector('[aria-label="'+limit.label+'"]');
+            field?.focus();field?.select();
+          };
+          feedback.append(' ',edit);
+        } else if (failure) status(failure.name==='AbortError'?'Calculation stopped.':failure.message,failure.name!=='AbortError');
         else if (op==='check') $('calc-report')?.scrollIntoView({block:'nearest'});
-      } else if (failure&&failure.name!=='AbortError') api.error(failure.message);
+      } else if (failure&&failure.name!=='AbortError') api.error(limit?.text??failure.message);
     }
   }
   function render() {
@@ -231,15 +272,16 @@ export function createCalculation(api) {
     const studio=api.studioModel();
     if (m) {
       let html;
-      if (state.tab===0) html=expansion(ui,p,m,studio,back,()=>changeTab(1));
+      if (state.tab===0) html=expansion(ui,p,m,studio,back,probe=>{
+        changeTab(1);
+        if (probe&&!thermal(p)) state.editing=probe.name===p.mean?'mean':probe.name===p.field?'field':'spectral';
+      });
       else if (state.tab===1) html=measurements(ui,p,m,studio,state);
       else html=solver(ui,p,m,api.manifest);
       patch(panel,html+(state.tab===1?'':inspection(spec)));
-      patch($('calc-preview'),preview(state.tab,p,m));
-      api.highlight?.(state.tab===1?selection(p,m):{sites:[],bonds:[]});
+      api.highlight?.(state.tab===1&&(thermal(p)||state.editing)?selection(p,m):{sites:[],bonds:[]});
     } else {
       panel.replaceChildren();
-      $('calc-preview').replaceChildren();
     }
     patch(foot,footer());
     renderProgress();

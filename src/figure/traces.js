@@ -12,6 +12,13 @@ export function geometry(kind, data, grid) {
     const below = linePath({ x: [...x].reverse(), y: [...lower].reverse() }, grid);
     return [{ d: above + 'L' + below.slice(1) + 'Z', filled: true, opacity: .18 }];
   }
+  if (kind === 'intensity') {
+    // The displayed disk area, not its radius, is proportional to weight.
+    return data.weights.flatMap((w,i)=>w>0&&data.max>0?[{
+      cx:px(data.x[i]),cy:py(data.y[i]),r:Math.sqrt(w/data.max)*grid.radius,
+      filled:true
+    }]:[]);
+  }
   if (kind !== 'points') throw new Error('Unknown trace kind');
   const points = [];
   for (const [i, x] of data.x.entries()) {

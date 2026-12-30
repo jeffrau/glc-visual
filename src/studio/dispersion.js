@@ -3,9 +3,11 @@ import {interactiveFigure} from '../figure/figure.js';
 import {el,tex,coord,decimal,operatorTex} from '../ui/math.js';
 import {palettes} from '../series/colors.js';
 import {validRange} from '../series/thermal.js';
-import {samplePath} from './plan.js';
+import {intensityData,spectralLines} from './spectral-lines.js';
+import {pathEditor,pathSamples} from './path-editor.js';
 
 export const hasDispersion=({data})=>!!(data.bands?.length || data.hopping?.length);
+const csvName=name=>String(name).replace(/[^a-zA-Z0-9_-]+/g,'_');
 const dot=(u,v)=>u.reduce((s,x,i)=>s+x*v[i],0);
 const cross=([x,y,z],[a,b,c])=>[y*c-z*b,z*a-x*c,x*b-y*a];
 const basis=[[1,0,0],[0,1,0],[0,0,1]];
@@ -45,89 +47,148 @@ export function dispersion({$,chart,entry,api,top,bottom,notice}) {
   const tools=top.querySelector('.r-tools');
   tools.insertAdjacentHTML('beforeend','<label>Order <input data-result="order" type="number" min="0" step="1"></label>'+
     '<label><span data-result="argument"></span> <input data-result="coupling" type="number" step="any" value="1"></label>'+
+    '<button data-result="edit-path" aria-expanded="false">Edit path</button>'+
     '<span role="status" class="hint" data-result="band-status"></span><button data-result="reset">Reset</button>'+
     '<button data-result="band-csv">CSV</button>');
   const order=$('order'),coupling=$('coupling'),status=$('band-status');
   order.max=order.value=data.computed_order;
   coupling.value=saved[0]?.lambda??1;
   tex('\\lambda',$('argument'));
-  bottom.innerHTML='<section class="r-box"><div class="row"><h2>Momentum</h2><small>r.l.u.</small></div>'+
-    '<div class="r-scroll"><div class="r-momentum"><button class="small" aria-label="Previous momentum">←</button>'+
+  tools.insertAdjacentHTML('afterend','<div class="r-modes" data-result="modes" hidden>'+
+    '<div class="switch"><button data-result="lines">Dispersion</button>'+
+    '<button data-result="structure">Dynamical structure factor</button></div>'+
+    '<label>Probe <select data-result="channel" aria-label="Spectral probe"></select></label>'+
+    '<span data-result="weight-key" class="hint"></span></div>');
+  bottom.innerHTML='<section class="r-box r-excitations"><div class="row">'+
+    '<h2>Excitations</h2><div class="r-momentum"><button class="small" aria-label="Previous momentum">←</button>'+
     '<output data-result="momentum"></output><button class="small" aria-label="Next momentum">→</button></div>'+
-    '<input type="range" data-result="seek" min="0" step="1" aria-label="Momentum index">'+
-    '<div class="hint" data-result="path"></div></div></section>'+
-    '<section class="r-box"><div class="row"><h2>Excitations</h2><small data-result="band-caption"></small></div>'+
+    '<div class="hint" data-result="path"></div><small data-result="band-caption"></small></div>'+
     '<div class="r-scroll"><table data-result="energies"></table></div></section>';
-  const seek=$('seek'),[prev,next]=bottom.querySelectorAll('button');
-  let qs=run?.measurements?.find(m=>m.kind==='excitations')?.momenta || saved.map(s=>s.q);
-  let path=plan?.path,steps=plan?.pathSteps;
-  if (!qs.length || (qs.length===1 && !path)) {
-    path=[{q:[0,0,0],label:'Γ'},{q:[.5,0,0]}];
-    steps=80;qs=samplePath(path,steps);
+  const [prev,next]=bottom.querySelectorAll('button');
+  const channel=$('channel'),key=$('weight-key');
+  let weighted=!!data.dynamics, intensity,view;
+  function showMode(useWeights) {
+    weighted=useWeights;
+    draw(view?.x,null,view?.y);
   }
-  const distances=pathDistances(qs,data.input.model?.lattice);
-  const positions=path && steps && (path.length-1)*steps+1===qs.length ? samplePath(path,steps) : qs;
-  const ticks=[];
-  if (positions!==qs && path.length<=25) {
-    path.forEach((k,i)=>ticks.push({value:distances[i*steps],label:'$'+label(k)+'$'}));
-    $('path').append('Path ',tex(path.map(label).join('\\to ')));
-  } else $('path').textContent='Stored momenta in the order used for the expansion.';
-  const full=distances.at(-1)>0?[0,distances.at(-1)]:[-.5,.5];
+  $('lines').onclick=()=>showMode(false);
+  $('structure').onclick=()=>showMode(true);
+  channel.onchange=()=>showMode(true);
+  const model=run?.studio?.model??{cell:{dimension:data.input.model?.dimension??3}};
+  const stored=run?.measurements?.find(m=>m.kind==='excitations')?.momenta??saved.map(s=>s.q);
+  const canEdit=!!data.hopping?.length;
+  const custom=entry.project.settings?.paths?.[record.id];
+  const initial=canEdit&&(custom??(plan?.path?.length?plan:null));
+  let path,steps,positions,qs,distances,full,ticks;
+  function configure(options,samples) {
+    path=options?.path;
+    steps=options?.pathSteps;
+    ({positions,qs}=samples);
+    distances=pathDistances(qs,data.input.model?.lattice);
+    ticks=[];
+    $('path').replaceChildren();
+    if (path && path.length<=25) {
+      path.forEach((k,i)=>ticks.push({value:distances[i*steps],label:'$'+label(k)+'$'}));
+      $('path').append('Path ',tex(path.map(label).join('\\to ')));
+    } else $('path').textContent='Stored momenta in path order.';
+    full=distances.at(-1)>0?[0,distances.at(-1)]:[-.5,.5];
+    $('band-caption').dataset.count=qs.length;
+  }
+  if (initial) {
+    try { configure(initial,pathSamples(initial,model.cell)); }
+    catch { /* An older result can lack a valid path. Keep its stored samples. */ }
+  }
+  if (!qs && canEdit && stored.length<=1) {
+    const direct={path:[{q:[0,0,0],label:'Γ'},{q:[.5,0,0],label:''}],pathSteps:80};
+    configure(direct,pathSamples(direct,model.cell));
+  }
+  if (!qs) configure(null,{qs:stored,positions:stored});
+  $('edit-path').hidden=!canEdit;
+  if (canEdit) {
+    const form=el('div','','r-path-editor');
+    form.hidden=true;
+    tools.after(form);
+    pathEditor($('edit-path'),form,model,()=>path?{path,pathSteps:steps}:{
+      path:positions.map(q=>({q:[...q,0,0].slice(0,3),label:''})),pathSteps:1
+    },(options,samples)=>evaluate({options,samples}));
+  }
   let bands=[],figure,token=0,point=Math.floor(qs.length/2),activeOrder,activeCoupling;
   const formats=['SVG','PDF','PNG','TIFF'];
   function enable(on) {
-    for (const ctrl of ['reset','band-csv','seek',...formats.map(k=>'save-'+k)]) $(ctrl).disabled=!on;
+    for (const ctrl of ['reset','band-csv','edit-path','structure','lines','channel','save-weights',...formats.map(k=>'save-'+k)]) $(ctrl).disabled=!on;
     if (!on) prev.disabled=next.disabled=true;
   }
   function pick(i) {
     point=Math.max(0,Math.min(qs.length-1,i));
     prev.disabled=!point;
     next.disabled=point+1===qs.length;
-    seek.value=point;
     if (!bands.length) return;
-    const {energies,probes=[]}=bands[point];
+    const sample=bands[point],{energies,probes=[]}=sample;
     tex('\\mathbf q = '+coord(positions[point]),$('momentum'));
     const table=$('energies');
     table.replaceChildren();
     const heading=table.createTHead().insertRow();
     heading.append(el('th','Branch'),el('th','Energy'+(run?.studio?' (meV)':'')));
-    for (const probe of probes) heading.append(tex('W_{'+operatorTex(probe.name)+'}',el('th')));
+    const columns=weighted?probes:[];
+    for (const probe of columns) heading.append(tex('W_{'+operatorTex(probe.name)+'}',el('th')));
     const body=table.createTBody();
-    energies.forEach((energy,index)=>{
+    const lines=columns.map((_,k)=>spectralLines(sample,k));
+    const rows=weighted?lines[+channel.value]:
+      energies.map((energy,i)=>({energy,bands:[i]}));
+    for (const [j,{energy,bands:indices}] of rows.entries()) {
       const row=body.insertRow();
-      tex(String(index+1),row.insertCell());
+      tex(indices.map(i=>i+1).join(',\\,'),row.insertCell());
       tex(decimal(energy),row.insertCell());
-      for (const p of probes) tex(decimal(p.band_weights[index]),row.insertCell());
-    });
+      for (const channelLines of lines) tex(decimal(channelLines[j].weight),row.insertCell());
+    }
     $('band-caption').textContent='Point '+(point+1)+' of '+qs.length;
     figure.setMarker(distances[point]);
   }
-  seek.max=qs.length-1;
-  seek.oninput=()=>pick(+seek.value);
   prev.onclick=()=>pick(point-1);next.onclick=()=>pick(point+1);
   function draw(xRange=full,field,yRange=null) {
     if (!xRange) xRange=full;
     if (!validRange(xRange) || (yRange && !validRange(yRange))) return;
-    const traces=bands[0].energies.map((_,i)=>({
+    if (!bands.length) return;
+    view={x:xRange,y:yRange};
+    const names=bands[0].probes?.map(p=>p.name)??[];
+    $('modes').hidden=!names.length;
+    if (!names.length) weighted=false;
+    $('lines').setAttribute('aria-pressed',String(!weighted));
+    $('structure').setAttribute('aria-pressed',String(weighted));
+    channel.closest('label').hidden=key.hidden=!weighted;
+    if (weighted) {
+      const index=+channel.value;
+      intensity=intensityData(bands,distances,index);
+      key.replaceChildren(tex('S_{'+operatorTex(names[index])+'}(\\mathbf q,\\omega)'),
+        intensity.max>0?' · Point area ∝ weight · max '+decimal(intensity.max):' · Zero weight on this path');
+    }
+    const traces=weighted?[{
+      id:'intensity',source:{kind:'spectral-lines',probe:names[+channel.value]},
+      kind:'intensity',label:'One-particle intensity',style:{width:0,color:'#9e1b27',dash:'none'}
+    }]:bands[0].energies.map((_,i)=>({
       id:String(i),source:{kind:'band-energy',branch:i},kind:bands.length>1?'line':'points',
       label:'$E_{'+(i+1)+'}$',style:{width:1.05,color:palettes.contrast[i%palettes.contrast.length],dash:'none'}
     }));
-    const spec={schema:1,id:'dispersion',name:'Dispersion',size:{width:7,height:4.35,unit:'in'},
-      style:{fontSize:11},panels:[{id:'a',x:{range:xRange,variable:'q',label:'',ticks:ticks.length?ticks:undefined},
+    const spec={schema:1,id:'dispersion',name:weighted?'One-particle dynamical structure factor':'Dispersion',size:{width:7,height:4.35,unit:'in'},
+      style:{fontSize:11},panels:[{id:'a',x:{range:xRange,variable:'q',label:weighted?'$S_{'+operatorTex(names[+channel.value])+'}(\\mathbf q,\\omega)$':'',ticks:ticks.length?ticks:undefined},
         y:{range:yRange,label:run?.studio?'$E$ (meV)':'$E$'},traces,annotations:[],legend:{show:false}}]};
     if (!figure) {
       figure=interactiveFigure(chart,spec,{
-        resolve:source=>({x:distances,y:bands.map(s=>s.energies[source.branch])}),
-        onChange:draw,onMarker:x=>pick(nearest(distances,x)),onError:notice,
+        resolve:source=>source.kind==='spectral-lines'?intensity:({x:distances,y:bands.map(s=>s.energies[source.branch])}),
+        onChange:draw,onMarker:x=>pick(nearest(distances,x)),stepMarker:step=>pick(point+step),onError:notice,
         readoutTex:x=>{
           const i=nearest(distances,x);
+          if (weighted) {
+            const lines=spectralLines(bands[i],+channel.value);
+            return '\\mathbf q='+coord(positions[i])+'\\quad W='+lines.slice(0,5).map(l=>decimal(l.weight)).join(',\\,');
+          }
           return '\\mathbf q='+coord(positions[i])+'\\quad E='+bands[i].energies.slice(0,5).map(decimal).join(',\\,');
         }
       });
     } else figure.update(spec);
     pick(point);
   }
-  async function evaluate() {
+  async function evaluate(next) {
     const n=order.valueAsNumber,lambda=coupling.valueAsNumber;
     if (!Number.isInteger(n)||n<0||n>data.computed_order||!Number.isFinite(lambda)) {
       order.value=activeOrder??data.computed_order;coupling.value=activeCoupling??1;
@@ -136,12 +197,26 @@ export function dispersion({$,chart,entry,api,top,bottom,notice}) {
     const seq=++token;
     status.textContent='Evaluating dispersion…';enable(false);
     try {
-      const cached=n===data.computed_order && saved.length===qs.length &&
-        saved.every((p,i)=>p.lambda===lambda && p.q.every((x,j)=>x===(qs[i][j]??0)));
+      const momenta=next?.samples.qs??qs;
+      const cached=n===data.computed_order && saved.length===momenta.length &&
+        saved.every((p,i)=>p.lambda===lambda && p.q.every((x,j)=>x===(momenta[i][j]??0)));
       const resolved=cached ? (data.dynamics?.momenta?.length===saved.length ? data.dynamics.momenta : saved)
-        : await worker.request('spectrum',{momenta:qs,at:lambda,order:n});
+        : await worker.request('spectrum',{momenta,at:lambda,order:n});
       if (seq!==token) return;
+      if (next) {
+        figure?.clearViews();
+        configure(next.options,next.samples);
+        point=Math.floor(qs.length/2);
+        const settings=entry.project.settings;
+        settings.paths={...settings.paths,[record.id]:next.options};
+        api.savePath(entry,next.options).catch(notice);
+      }
       bands=resolved;
+      $('save-weights').hidden=!bands[0].probes?.length ||
+        bands.some(sample=>sample.probes.some(p=>!p.total_weight_series?.coefficients?.length));
+      const chosen=channel.value;
+      channel.replaceChildren(...(bands[0].probes??[]).map((p,i)=>new Option(p.name,i)));
+      if (chosen && +chosen<channel.length) channel.value=chosen;
       activeOrder=n;activeCoupling=lambda;
       status.textContent=qs.length+' '+(qs.length===1?'momentum':'momenta');
       enable(true);draw();
@@ -153,11 +228,16 @@ export function dispersion({$,chart,entry,api,top,bottom,notice}) {
       }
     }
   }
-  order.onchange=coupling.onchange=evaluate;
+  order.onchange=coupling.onchange=()=>evaluate();
   $('reset').onclick=()=>draw();
+  $('save-weights').onclick=()=>{
+    const header=['h','k','l','order',...bands[0].probes.map((p,j)=>'weight_'+(j+1)+'_'+csvName(p.name))];
+    const rows=bands.flatMap(({probes},i)=>probes[0].total_weight_series.coefficients.map((_,n)=>
+      [...positions[i],n,...probes.map(p=>p.total_weight_series.coefficients[n])].join(',')));
+    api.download('weight-coefficients.csv',new Blob([header.join(',')+'\n'+rows.join('\n')+'\n'],{type:'text/csv'}));
+  };
   $('band-csv').onclick=()=>{
-    const clean=name=>String(name).replace(/[^a-zA-Z0-9_-]+/g,'_');
-    const header=['h','k','l','lambda','order','branch','energy',...(bands[0].probes??[]).map(p=>'weight_'+clean(p.name))];
+    const header=['h','k','l','lambda','order','branch','energy',...(bands[0].probes??[]).map(p=>'weight_'+csvName(p.name))];
     const rows=bands.flatMap((p,i)=>p.energies.map((v,j)=>
       [...positions[i],activeCoupling,activeOrder,j+1,v,...(p.probes??[]).map(b=>b.band_weights[j])].join(',')));
     api.download('dispersion.csv',new Blob([header.join(',')+'\n'+rows.join('\n')+'\n'],{type:'text/csv'}));

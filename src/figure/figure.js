@@ -1,3 +1,4 @@
+import {plotMenu,viewHistory} from './navigation.js';
 import {tex,decimal} from '../ui/math.js';
 import { layout, extent, zoom } from './layout.js';
 import { geometry } from './traces.js';
@@ -15,7 +16,8 @@ const tickLabel = n => '$' + Number(n.toPrecision(7)).toString().replace(/e\+?(-
 
 // The SVG has one coordinate system in print points. Interactive readouts
 // live beside it, so the export is always the visible paper without handles.
-export function createFigure(container, initial, { resolve, bound=r=>r, onChange, onMarker, readoutTex, typeset = outline, onError }) {
+export function createFigure(container, initial, { resolve, bound=r=>r, onChange, onMarker, stepMarker, readoutTex, typeset = outline, onError }) {
+  const views=viewHistory();
   const clipId = 'panel-clip-' + nextClip++;
   let spec, paper, ready, grid, latest, samples, version = 0;
   const controller = new AbortController();
@@ -63,6 +65,7 @@ export function createFigure(container, initial, { resolve, bound=r=>r, onChange
     const g=layout(size,font,panel.x.range,yRange);
     g.xr=panel.x.range;
     g.yr=yRange;
+    g.radius=font*.47;
     latest=g;
     const { left, right, top, bottom, px, py, width, height } = g;
     const root = svg('svg', { viewBox: `0 0 ${width} ${height}`, role: 'img', 'aria-label': snapshot.name,
@@ -119,7 +122,7 @@ export function createFigure(container, initial, { resolve, bound=r=>r, onChange
       for (const { filled, ...attrs } of geometry(traces[i].kind, data[i], g)) {
         const point = attrs.r != null;
         layer.append(svg(point ? 'circle' : 'path', { ...attrs, stroke: filled ? 'none' : color,
-          'stroke-width': width, 'stroke-dasharray': dash, fill: point ? '#ffffff' : filled ? color : 'none',
+          'stroke-width': width, 'stroke-dasharray': dash, fill: filled ? color : point ? '#ffffff' : 'none',
           'stroke-linejoin': 'round' }));
       }
     }
@@ -174,6 +177,7 @@ export function createFigure(container, initial, { resolve, bound=r=>r, onChange
     display();
   }
   function update(next) {
+    views.observe(next.panels[0]);
     spec = next;
     container.setAttribute('aria-busy','true');
     const generation = ++version;
@@ -208,6 +212,11 @@ export function createFigure(container, initial, { resolve, bound=r=>r, onChange
     const panel=spec.panels[0];
     onChange(zoom(panel.x.range,pos.x,factor),null,zoom(panel.y.range||grid.yr,pos.y,factor));
   }
+
+  if (container.isConnected) plotMenu(container,signal,views,()=>{
+    const prior=views.back();
+    if (prior) onChange(prior.x,null,prior.y);
+  },()=>{if (grid) axes(2,{x:.5,y:.5});},()=>onChange(null));
 
   // Both pinch and pan use the centroid. Rebase when a finger is added
   // or lifted, and commit only once so each gesture is one undo step.
@@ -288,7 +297,7 @@ export function createFigure(container, initial, { resolve, bound=r=>r, onChange
       return;
     }
     if (event.pointerType==='touch') return;
-    if (!samples.length) return;
+    if (!samples.length&&!readoutTex) return;
     if (readoutTex) {
       tex(readoutTex(mix(range(),pos.x)), readout);
       readout.hidden=false;
@@ -337,6 +346,11 @@ export function createFigure(container, initial, { resolve, bound=r=>r, onChange
   listen('keydown',e=>{
     if (!grid) return;
     if (e.target===marker && ['ArrowRight','ArrowLeft','Home','End'].includes(e.key)) {
+      if (stepMarker&&e.key.startsWith('Arrow')) {
+        stepMarker((e.key==='ArrowRight'?1:-1)*(e.shiftKey?10:1));
+        e.preventDefault();
+        return;
+      }
       const step=(e.key==='ArrowRight'?1:-1)*(e.shiftKey?.1:.01);
       movePoint(e.key==='Home'?0:e.key==='End'?1:clamp((point-range()[0])/span(range())+step));
       onMarker?.(point,true);
@@ -372,7 +386,7 @@ export function createFigure(container, initial, { resolve, bound=r=>r, onChange
   }
   update(initial);
   return {
-    update, toSVG,
+    update, toSVG, clearViews:()=>views.clear(),
     setMarker(value) { point = value; positionMarker(); },
     async toPDF() {
       const { pdfOf } = await import('../viewer/pdf.js');
@@ -412,6 +426,7 @@ export function interactiveFigure(container, initial, options) {
   resize();
   return {
     update(next) {spec=next;resize(true);},
+    clearViews() {chart?.clearViews();},
     setMarker(at) {chart?.setMarker(at);},
     async export(format, dpi) {
       const paper=createFigure(document.createElement('div'),spec,{...options,onError:()=>{}});

@@ -19,7 +19,7 @@ export function preview(series, { $, chart, title, math, unit, result, name, rec
   const free=!!series.logSource;
   let yRange=validRange(panel?.y?.range) ? panel.y.range : null;
   const fits = analysis({$, record, name, argument:defaultX(series.variable).slice(1,-1), logSource:series.logSource, saved: panel, redraw() { yRange=null; draw(); }, download});
-  $('palette').value=Object.hasOwn(palettes,saved?.palette) ? saved.palette : 'contrast';
+  $('palette').value=Object.hasOwn(palettes,saved?.palette) ? saved.palette : 'reds';
   let overrides=Object.create(null);
   for (const [key,color] of Object.entries(saved?.overrides || {})) {
     if (/^#[a-f0-9]{6}$/i.test(color)) overrides[key]=color;

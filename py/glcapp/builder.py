@@ -113,6 +113,8 @@ def _operator(spec, handles):
 def build_calculation(model, handles, run_spec):
     exp = run_spec["expansion"]
     limits = dict(exp.get("limits", {}))
+    if limits.get("max_clusters") is None:
+        limits.pop("max_clusters", None)
     for key in ("max_support_workspace_bytes", "max_local_workspace_bytes"):
         size = limits.setdefault(key, BUDGET)
         if type(size) is not int or not 0 < size <= BUDGET:

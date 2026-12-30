@@ -617,7 +617,6 @@ function render(reset=false) {
   }
   $('tip').hidden=true;
   $('rename').hidden=!editing;
-  $('calc-preview').hidden=workspace!=='calculation';
   $('order-tools').hidden=!editing||!!draft;
   $('units-button').hidden=results;
   if (results) {

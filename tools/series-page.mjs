@@ -61,6 +61,9 @@ try {
       assert.equal(await chart.locator('text').count(),0);
       assert.equal(await result('variable').inputValue(),'T');
       assert.equal(await result('x').inputValue(),'$T$');
+      assert.equal(await result('palette').inputValue(),'reds');
+      assert.deepEqual(await result('legend').locator('path').evaluateAll(paths=>paths.map(p=>p.getAttribute('stroke'))),
+        ['#111111','#851329','#d0343d','#f28b87']);
       await shot('-series');
       await axis('beta');
       await result('figure').click();
@@ -149,6 +152,10 @@ try {
       await ready();
       const panned=await metadata();
       assert.ok(panned.x.range[0]>=0 && panned.x.range[0]<zoomed.x.range[0]);
+      await chart.click({button:'right'});
+      await page.getByRole('menuitem',{name:'Back',exact:true}).click();
+      await ready();
+      assert.deepEqual((await metadata()).x.range,zoomed.x.range);
       await result('reset').click();
       await ready();
       if (name==='chromium') {
@@ -171,9 +178,11 @@ try {
         await result('reset').click();
         await ready();
       }
-      await result('cell').click();
+      await result('figure').click();
+      await result('per').selectOption('cell');
       assert.ok((await result('series').inputValue()).endsWith('_per_cell'));
-      await result('site').click();
+      await result('figure').click();
+      await result('per').selectOption('site');
       assert.equal(await result('note').inputValue(),'Square $S=1/2$');
       assert.match((await download(result('csv'))).toString(), /2,0.375,/);
       await result('details').locator('summary').click();
@@ -224,8 +233,8 @@ try {
       await history.getByRole('searchbox').fill('square');
       await history.locator('.open-run').first().waitFor();
       assert.equal(await history.locator('.open-run').count(),1);
-      await history.locator('summary').click();
-      await history.getByRole('button',{name:'Remove'}).click();
+      assert.match(await history.locator('.open-run').innerText(),/KiB/);
+      await history.getByRole('button',{name:/^Delete /}).click();
       await history.getByRole('button',{name:'Undo'}).click();
       await history.locator('.open-run').click();
       await page.waitForFunction(()=>document.querySelectorAll('[data-result=coefficient-body] tr').length===10);
@@ -233,7 +242,21 @@ try {
       await page.waitForSelector('[data-result=energies] tbody tr',{timeout:35000});
       await ready();
       assert.equal(await result('series').inputValue(),'@dispersion');
+      assert.equal(await result('structure').getAttribute('aria-pressed'),'true');
+      assert.equal(await result('energies').locator('tbody tr').count(),1);
+      assert.match((await exportFile('SVG')).toString(),/spectral-lines/);
+      const weights=(await exportFile('Weight coefficients (.csv)')).toString().trim().split('\n');
+      assert.equal(weights.length,81*5+1);
+      assert.equal(weights[0],'h,k,l,order,weight_1_sz');
+      const expected=JSON.parse(await readFile('examples/results/dimer.json')).dynamics.momenta[0];
+      assert.deepEqual(weights.slice(1,6).map(row=>+row.split(',')[4]),
+        expected.probes[0].total_weight_series.coefficients);
+      // The imported file contains only the zone centre. Also check a new momentum.
+      assert.deepEqual(weights[201].split(',').slice(0,4).map(Number),[.25,0,0,0]);
+      assert.ok(+weights[201].split(',')[4]>0);
+      await result('lines').click();
       assert.equal(await result('energies').locator('tbody tr').count(),3);
+      await result('structure').click();
       assert.equal((await exportFile('Site map (.sites.json)')).toString(),await readFile('examples/results/dimer.json.sites.json','utf8'));
       const bands = (await download(result('band-csv'))).toString().trim().split('\n');
       assert.equal(bands.length,81*3+1);
@@ -241,8 +264,14 @@ try {
       await fill('coupling',.85);
       await page.waitForFunction(()=>!document.querySelector('[data-result=band-csv]').disabled);
       assert.match((await download(result('band-csv'))).toString(),/0\.85,4,1,/);
-      await result('seek').press('End');
-      assert.equal(await result('seek').inputValue(),'80');
+      assert.equal(await result('seek').count(),0);
+      await chart.locator('.marker').press('End');
+      assert.equal(await result('band-caption').textContent(),'Point 81 of 81');
+      await chart.click({button:'right'});
+      await page.getByRole('menuitem',{name:'Zoom out'}).click();
+      await ready();
+      await chart.click({button:'right'});
+      await page.getByRole('menuitem',{name:'Reset view'}).click();
       await shot('-dispersion');
       await page.setInputFiles('#file',{name:'copy.glcproj',mimeType:'application/gzip',buffer});
       await page.waitForSelector('[data-result=coefficient-body] tr');
@@ -259,6 +288,18 @@ try {
       assert.ok(side.y>=stage.y+stage.height-1);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
       await shot('-phone');
+      await result('history').click();
+      await history.locator('.open-run').first().waitFor();
+      const count=await history.locator('.open-run').count();
+      assert.ok(count>=2);
+      await history.getByRole('button',{name:'Clear all'}).click();
+      await history.getByRole('button',{name:'Cancel'}).click();
+      assert.equal(await history.locator('.open-run').count(),count);
+      await history.getByRole('button',{name:'Clear all'}).click();
+      await history.getByRole('button',{name:'Delete all',exact:true}).click();
+      await page.locator('.r-empty').waitFor();
+      await page.reload();
+      await page.locator('.r-empty').waitFor();
       assert.ok(!requests.some(r=>/^https?:/.test(r)&&!r.startsWith(url)));
       assert.equal(errors.length,0);
       console.log(name,'results, exports, Padé, history, comparison, spectra and mobile layout passed');

@@ -3,7 +3,7 @@ import { startRuntime } from '../workers/runtime.js';
 import { lattices, latticeModel, displacement, shellLinks } from '../src/model/lattices.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { read, example, loadRuntime } from '../tools/node-runtime.mjs';
+import { read, example, loadRuntime, triangularResponse } from '../tools/node-runtime.mjs';
 
 test('the Wasm solver computes all lattice examples', async () => {
   const { dispatch, capabilities } = await loadRuntime();
@@ -74,4 +74,25 @@ test('grouped maps bind to their original model even with Unicode and small fiel
   assert.equal(loaded.type,'done',loaded.error?.message);
   const mismatch=dispatch({op:'load',text:text.replaceAll('Néel','Honeycomb'),sitesText});
   assert.match(mismatch.error.message,/site map/);
+});
+
+test('automatic growth passes 100,000 clusters and respects independent count and memory limits',async()=>{
+  const {dispatch}=await loadRuntime();
+  const run=await triangularResponse();
+  const result=limits=>{
+    run.expansion.limits=limits;
+    return dispatch({op:'run',run});
+  };
+  const auto=result({});
+  assert.equal(auto.type,'done',auto.error?.message);
+  const data=JSON.parse(auto.value.text);
+  assert.equal(data.cluster_count,130252);
+  assert.ok(!Object.hasOwn(data.input.limits,'max_clusters'));
+  assert.equal(data.input.limits.max_support_workspace_bytes,2**30);
+  assert.ok(data.enumeration.inventory_peak_bytes>2**20);
+  assert.match(result({max_clusters:100000}).error.message,/max_clusters/);
+  assert.match(result({max_support_workspace_bytes:2**20}).error.message,/max_support_workspace_bytes/);
+  const capped=result({max_clusters:data.cluster_count});
+  assert.equal(capped.type,'done',capped.error?.message);
+  assert.deepEqual(JSON.parse(capped.value.text).series,data.series);
 });

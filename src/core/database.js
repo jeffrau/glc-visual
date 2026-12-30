@@ -36,3 +36,15 @@ export async function persist(key, project, records = [], remove = []) {
     tx.onabort = () => reject(tx.error ?? new Error('Could not store project'));
   });
 }
+
+// Only GLC result records and projects live in these two stores. Keep the
+// Studio draft and preferences, which have a separate lifetime.
+export async function clearHistory() {
+  const db=await connection;
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction(['projects','results'],'readwrite');
+    for (const name of ['projects','results']) tx.objectStore(name).clear();
+    tx.oncomplete=resolve;
+    tx.onabort=()=>reject(tx.error??new Error('Could not clear calculation history'));
+  });
+}

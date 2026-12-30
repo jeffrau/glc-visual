@@ -345,9 +345,26 @@ function latticeView(canvas, onPick, onHover) {
   };
   canvas.onpointercancel=e=>pointers.delete(e.pointerId);
   canvas.onpointerleave=()=>{hover=null;onHover();request();};
+  // Firefox and WebKit on Linux can fire contextmenu on button down.
+  // Opening a popover then makes the matching release dismiss it immediately.
+  let pendingMenu;
+  window.addEventListener('pointerup',e=>{
+    if (e.button!==2 || !pendingMenu) return;
+    const open=pendingMenu;
+    pendingMenu=null;
+    open();
+  },true);
+  const cancelMenu=()=>{pendingMenu=null;};
+  window.addEventListener('pointerdown',cancelMenu,true);
+  window.addEventListener('pointercancel',cancelMenu,true);
+  window.addEventListener('blur',cancelMenu);
   canvas.oncontextmenu=e=>{
     e.preventDefault();
-    if(workspace==='model') open_context(hit(pos(e)),e.clientX,e.clientY);
+    if(workspace!=='model') return;
+    const target=hit(pos(e)),{clientX,clientY}=e;
+    const open=()=>{if(workspace==='model') open_context(target,clientX,clientY);};
+    if (e.buttons&2) pendingMenu=open;
+    else open();
   };
   canvas.ondblclick=fit;
   canvas.addEventListener('wheel',e=>{

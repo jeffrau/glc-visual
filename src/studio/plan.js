@@ -55,7 +55,7 @@ export function validatePlan(p) {
   requireValue(Object.hasOwn(methods,p.kind)&&index(p.order)&&index(p.field_order)&&
     (finite(p.auxiliary_field)||array(p.auxiliary_field)&&p.auxiliary_field.every(finite))&&
     record(p.algorithms)&&Object.values(p.algorithms).every(x=>typeof x==='string')&&
-    record(p.limits)&&Object.values(p.limits).every(finite),'Invalid expansion or solver settings.');
+    record(p.limits)&&Object.entries(p.limits).every(([k,v])=>finite(v)||(k==='max_clusters'&&v===null)),'Invalid expansion or solver settings.');
   requireValue(array(p.path)&&p.path.every(pt=>vector(pt?.q)&&typeof pt.label==='string')&&
     positive(p.pathSteps)&&array(p.momenta)&&p.momenta.every(vector),'Invalid momenta in this plan.');
   requireValue(['none','all','diagonal','selected'].includes(p.response)&&array(p.pairs)&&
@@ -64,7 +64,7 @@ export function validatePlan(p) {
     'Invalid measurement settings.');
   for (const probe of p.probes) {
     const op=probe?.operator;
-    requireValue(typeof probe?.name==='string'&&Object.hasOwn(types,op?.kind),'Invalid operator in this plan.');
+    requireValue(typeof probe?.name==='string'&&(probe.spectral==null||typeof probe.spectral==='boolean')&&Object.hasOwn(types,op?.kind),'Invalid operator in this plan.');
     if (op.kind==='spin'||op.kind==='moment') {
       requireValue(vector(op.direction)&&(op.weights==null||record(op.weights)&&Object.values(op.weights).every(finite)),
         'Invalid operator direction or weights.');
@@ -82,7 +82,7 @@ export function validatePlan(p) {
 // Use the exact supplied endpoints once. Duplicate samples at a join
 // would give a spurious extra index in the dispersion plot and its CSV.
 export function samplePath(path,steps) {
-  requireValue(Array.isArray(path)&&path.length>0,'Add a momentum in Measurements.');
+  requireValue(Array.isArray(path)&&path.length>0,'Add a momentum to the path.');
   requireValue(positive(steps),'Use a positive integer number of intervals per segment.');
   requireValue((path.length-1)*steps<65536,'Use at most 65,536 sampled momenta in the browser.');
   requireValue(path.every(p=>vector(p.q)),'Enter valid momentum components.');
@@ -119,9 +119,13 @@ export function specification(model,studio,plan) {
     limits[key]??=1024*MiB;
     requireValue(positive(limits[key])&&limits[key]<=1024*MiB,'Set each workspace between 1 and 1024 MiB.');
   }
+  // Omission and JSON null both select automatic inventory budgeting.
+  if (limits.max_clusters==null) delete limits.max_clusters;
   for (const key of ['max_clusters','max_states']) {
     if (limits[key]!=null) requireValue(positive(limits[key]),'Enter positive integer limits in Solver.');
   }
+  requireValue(limits.max_clusters==null||limits.max_clusters<=0xffffffff,
+    'Maximum clusters must fit the browser range of 1 to 4,294,967,295 or be blank for Automatic.');
   const expansion={kind,order,symmetry:false,limits};
   const algo=p.algorithms?.[kind]||'';
   requireValue(Object.hasOwn(algorithmsFor(m,p),algo),'Choose an available algorithm in Solver.');
@@ -139,10 +143,10 @@ export function specification(model,studio,plan) {
       const t=p.auxiliary_field;
       const shifts=Array.isArray(t)?t:axes.map(()=>t);
       requireValue(shifts.length===axes.length&&shifts.every(Number.isFinite),
-        'Enter one auxiliary energy per site or choose a uniform shift.');
+        'Enter one auxiliary field per site or choose Uniform.');
       if (shifts.some(Boolean)) {
         requireValue(!p.field&&!p.dsf&&(!algo||algo==='sites'),
-          'For an auxiliary shift, use Automatic or Induced sites without static response or dynamics.');
+          'A nonzero auxiliary field requires Automatic or Induced sites without static response or dynamics.');
         expansion.auxiliary_field=t;
       }
     } else {
@@ -161,14 +165,18 @@ export function specification(model,studio,plan) {
   const measurements=requests({...p,pairs:new Set(p.pairs)},m,expansion);
   if (thermal&&p.covariance) requireValue(p.momenta?.length&&p.momenta.every(vector),
     'Add a momentum for equal-time covariances.');
-  // Supercells and zone markers use the original hkl slots. expandModel
-  // places periodic axes first for GLC when any boundary is open.
-  const {open,dimension}=studio.cell??{};
-  const slots=[0,1,2],periodic=slots.filter(i=>i<dimension&&!open?.[i]);
-  const basis=periodic.concat(slots.filter(i=>!periodic.includes(i)));
+  // Equal-time covariances are part of the calculation. A dispersion
+  // path is a view of the stored hopping and transition series only.
   for (const item of measurements) {
-    if (item.kind==='excitations') item.momenta=samplePath(p.path,p.pathSteps);
-    if (open?.some(Boolean)&&item.momenta) item.momenta=item.momenta.map(v=>basis.map(i=>v[i]));
+    if (item.momenta) item.momenta=solverMomenta(item.momenta,studio.cell);
   }
   return structuredClone({schema:1,id:m.id,model:m.id,modelSnapshot:m,expansion,measurements});
+}
+
+// Keep hkl in the original cell in the editor. GLC uses periodic axes first.
+export function solverMomenta(points,cell) {
+  if (!cell?.open?.some(Boolean)) return points;
+  const axes=[0,1,2],periodic=axes.filter(i=>i<cell.dimension&&!cell.open[i]);
+  const basis=periodic.concat(axes.filter(i=>!periodic.includes(i)));
+  return points.map(v=>basis.map(i=>v[i]));
 }

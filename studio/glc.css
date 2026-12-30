@@ -9,9 +9,6 @@
 .parameter-row {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto auto;gap:6px;align-items:center}
 .parameter-row input {width:100%;min-width:0}
 .tensor-view.matrix>span {text-align:center;padding:4px 0}
-@media(max-width:850px) and (max-height:875px) {
-  main.with-sheet:not(.expanded):has(aside:not([data-height=peek])) #calc-preview {display:none}
-}
 @media(max-width:850px) and (max-height:920px) {
   main.with-sheet:not(.expanded):has(aside:not([data-height=peek])) #scene {flex-basis:85px;min-height:85px}
 }

@@ -45,6 +45,11 @@ async function exercise(browser,name) {
   try {
     await open();
     assert.equal(await page.locator('dialog[open]').count(),0);
+    await page.locator('#lattice').click({button:'right'});
+    const menu=page.locator('#context');
+    await menu.waitFor();
+    await menu.getByRole('menuitem',{name:'Fit view'}).click();
+    await menu.waitFor({state:'hidden'});
     const initial=await axes();
     await click('[data-axis="2"]');
     const faceOn=await axes();

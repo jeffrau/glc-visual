@@ -1,4 +1,4 @@
-import {canUseMatrices,compatible,formula,makeOperator,pairKey,pairs,types} from '../compute/measurements.js';
+import {isActive,isSpectral,canUseMatrices,compatible,formula,makeOperator,pairKey,pairs,types} from '../compute/measurements.js';
 import {coord,operatorTex,scalar} from '../ui/math.js';
 import {esc,math,row,hint,section,count,eq,basis} from './calculation-fields.js';
 
@@ -84,7 +84,20 @@ function onsite({num,select},p,op,m) {
   return html+'</div>';
 }
 
-function operatorEditor(ui,p,m,i) {
+function removeProbe(p,i) {
+  for (const key of ['mean','field']) if (p[key]===p.probes[i].name) p[key]='';
+  p.pairs=p.pairs.flatMap(key=>{
+    const [a,b]=key.split('/').map(Number);
+    return [a,b].includes(i)?[]:[pairKey(a-Number(a>i),b-Number(b>i))];
+  });
+  p.probes.splice(i,1);
+  p.selected=Math.max(i-1,0);
+  if (!p.probes.length) p.covariance=false;
+  if (!p.probes.some(q=>isSpectral(p,q))) p.dsf=false;
+  p.site=0;
+}
+
+function operatorEditor(ui,p,m,i,action) {
   const {select,text,button,tool}=ui;
   const probe=p.probes[i],op=probe.operator;
   const remap=name=>{for (const key of ['mean','field']) if (p[key]===probe.name) p[key]=name;};
@@ -97,17 +110,6 @@ function operatorEditor(ui,p,m,i) {
     for (let n=1;p.probes.some(other=>probe!==other&&other.name===name);n++) name=stem+n;
     remap(name);
     probe.name=name;
-  }
-  function remove() {
-    remap('');
-    p.pairs=p.pairs.flatMap(key=>{
-      const [a,b]=key.split('/').map(Number);
-      return [a,b].includes(i)?[]:[pairKey(a-Number(a>i),b-Number(b>i))];
-    });
-    p.probes.splice(i,1);
-    p.selected=Math.max(i-1,0);
-    if (!p.probes.length) p.dsf=p.covariance=false;
-    p.site=0;
   }
   let body=row('Name',text('Operator name',probe.name,name=>{
     if (!name || p.probes.some(other=>probe!==other&&name===other.name)) throw Error('Give each operator a distinct name.');
@@ -123,7 +125,7 @@ function operatorEditor(ui,p,m,i) {
   } else if (op.direction) body+=projection(ui,op,m,rename);
   else if (op.kind==='onsite') body+=onsite(ui,p,op,m);
   else body+=bondMeasurement(ui,op,m);
-  return section('Edit '+math(operatorTex(probe.name)),body,tool('trash','Remove operator',remove));
+  return section('Edit '+math(operatorTex(probe.name)),body,action??tool('trash','Remove operator',()=>removeProbe(p,i)));
 }
 
 function operatorTypes(m) {
@@ -131,7 +133,7 @@ function operatorTypes(m) {
     kind==='onsite'?!canUseMatrices(m):(kind.startsWith('bond')&&!m.bonds.length)]);
 }
 
-function momenta(ui,p,studio,path) {
+export function momenta(ui,p,studio,path) {
   const {button,tool,num,text}=ui;
   const points=path?p.path:p.momenta;
   let markers=[];
@@ -207,31 +209,119 @@ export function bindPointOrder(panel,current,save) {
   });
 }
 
-export function measurements(ui,p,m,studio,state) {
-  const {button,select,num,check}=ui,thermal=p.kind==='high_temperature',probes=p.probes,idx=selectedIndex(p);
-  let summary='';
-  if (thermal) {
-    summary+=row('Susceptibility',select('Susceptibility',
-      [['all','All pairs'],['diagonal','Diagonal only'],['selected','Choose pairs'],['none','Means only']],
-      p.response,value=>p.response=value));
-    if (p.response==='selected') summary+='<div class="calc-pairs">'+pairs(probes).map(([i,j])=>{
-      const id=pairKey(i,j);
-      return check(math('\\chi_{'+operatorTex(probes[i].name)+','+operatorTex(probes[j].name)+'}'),
-        p.pairs.includes(id),on=>p.pairs=on?[...p.pairs,id]:p.pairs.filter(x=>x!==id),
-        'Response '+probes[i].name+' '+probes[j].name);
-    }).join('')+'</div>';
-    if ((probes.length===1&&p.response==='all')||p.field_order!==2)
-      summary+=row('Field derivative order',num('Field derivative order',p.field_order,v=>p.field_order=v,{min:2,integer:true}));
-    summary+=check('Equal-time covariances',p.covariance,on=>p.covariance=on);
-  } else {
-    const options=[['','None'],...probes.map(x=>[x.name,x.name])];
-    summary+=row('Expectation',select('Expectation',options,p.mean,v=>p.mean=v))+
-      row('Static response',select('Static response',options,p.field,v=>p.field=v))+
-      check('One-particle excitations',p.excitation||p.dsf,v=>{p.excitation=v;if (!v) p.dsf=false;})+
-      check('Dynamical structure factor',p.dsf,v=>{p.dsf=v;if (v) p.excitation=true;});
-    if (p.dsf) summary+=hint('Uses every operator listed below.');
-    else if (probes.length&&!p.mean&&!p.field) summary+=hint('Select an operator above to include it in the calculation.');
+// Each row requests an output. Its operator is edited here, and can be shared
+// with another output without adding an unrelated measurement to the run.
+function referenceMeasurements(ui,p,m,state) {
+  const {button,tool}=ui;
+  const names={mean:'Expectation value',field:'Static response',spectral:'Spectral weight'};
+  const actions={mean:'Add expectation',field:'Add static response',spectral:p.dsf?'Add spectral probe':'Add dynamical structure factor'};
+  const weights=()=>p.probes.filter(probe=>isSpectral(p,probe));
+  const editing=role=>state.editing===role;
+  const shift=p.kind==='ising'&&[p.auxiliary_field].flat().some(Boolean);
+  const close=()=>{state.editing=null;state.adding=false;};
+  function select(role,probe) {
+    if (role==='spectral') {
+      if (!p.dsf) for (const other of p.probes) other.spectral=false;
+      probe.spectral=true;
+      p.dsf=p.excitation=true;
+    } else p[role]=probe.name;
+    p.selected=p.probes.indexOf(probe);
+    p.site=0;
+    state.adding=false;
+    state.editing=role;
   }
+  function detach(role,probe) {
+    if (role==='spectral') {
+      probe.spectral=false;
+      p.dsf=!!weights().length;
+    } else p[role]='';
+    if (probe.referenceOnly && !isActive(p,probe)) removeProbe(p,p.probes.indexOf(probe));
+    close();
+  }
+  function attach(role,kind) {
+    const stem={spin:'m',moment:'M',bond:'B',bond_energy:'E',onsite:'A'}[kind];
+    let n=1;
+    while (p.probes.some(item=>item.name===stem+n)) n++;
+    const probe={name:stem+n,operator:makeOperator(kind,m),referenceOnly:true,spectral:false,autoName:true};
+    p.probes.push(probe);
+    select(role,probe);
+  }
+  function add(role,source) {
+    const disabled=shift&&role!=='mean';
+    const open=state.adding===role;
+    let html=button(icon('plus')+'<span>'+actions[role]+'</span>'+math(source),()=>{
+      close();if(!open) state.adding=role;
+    },'line-item calc-output',actions[role],disabled?'disabled':'aria-expanded="'+open+'"');
+    if (!open) return html;
+    const existing=p.probes.filter(probe=>role!=='spectral'||!isSpectral(p,probe));
+    return html+'<div class="calc-add">'+
+      '<div class="row"><strong>'+names[role]+'</strong>'+button('Cancel',close,'small')+'</div>'+
+      operatorChoices(ui,m,kind=>attach(role,kind))+
+      (existing.length?hint('Use an existing operator')+existing.map(probe=>
+        button('<span class="calc-formula">'+math(formula(probe))+'</span>'+icon('right'),
+          ()=>select(role,probe),'line-item','Use '+probe.name)).join(''):'')+'</div>';
+  }
+  function output(role,probe) {
+    if (!probe) return add(role,role==='mean'?'\\langle A\\rangle':'\\chi_A');
+    const active=editing(role)&&currentProbe(p)===probe;
+    const a=operatorTex(probe.name);
+    const expression={mean:'\\langle '+a+'\\rangle',field:'\\chi_{'+a+'}',spectral:'S_{'+a+'}(\\mathbf q,\\omega)'}[role];
+    let html='<div class="row calc-assignment">'+
+      button('<span>'+names[role]+'</span>'+math(expression)+icon('right'),()=>{
+        if (active) close(); else select(role,probe);
+      },'line-item calc-output','Edit '+names[role]+' '+probe.name,'aria-expanded="'+active+'"')+
+      tool('trash','Remove '+names[role]+' '+probe.name,()=>detach(role,probe))+'</div>';
+    if (active) {
+      const shared=[p.mean===probe.name,p.field===probe.name,isSpectral(p,probe)].filter(Boolean).length>1;
+      html+=eq(formula(probe))+(shared?hint('Edits apply to every measurement using '+math(a)+'.'):'')+
+        operatorEditor(ui,p,m,p.probes.indexOf(probe),button('Done',close,'small'));
+    }
+    return html;
+  }
+  const byName=key=>p.probes.find(probe=>probe.name===p[key]);
+  const ground=row('Ground-state energy',math('E_0')+'<small>Included</small>')+
+    output('mean',byName('mean'))+output('field',byName('field'))+
+    (shift?hint('Set the auxiliary field to zero to add static response or spectral weights.'):
+      hint('Static response measures '+math('\\chi_A=-\\partial_h^2 E_0\\vert_{h=0}')+' for '+math('H-hA')+'.'));
+  const dispersion=p.excitation||p.dsf;
+  const energies=dispersion?
+    '<div class="row calc-assignment"><span>Dispersion</span>'+math('E_\\nu(\\mathbf q)')+
+      tool('trash','Remove dispersion',()=>{p.excitation=false;close();},p.dsf)+'</div>':
+    button(icon('plus')+'<span>Add dispersion</span>'+math('E_\\nu(\\mathbf q)'),()=>{
+      p.excitation=true;close();
+    },'line-item calc-output','Add dispersion');
+  return section('Ground state',ground)+section('One-particle spectrum',energies+
+    weights().map(probe=>output('spectral',probe)).join('')+add('spectral','S_{A}(\\mathbf q,\\omega)')+
+    hint(p.dsf?'Remove the spectral probes before removing dispersion.':
+      'The dynamical structure factor includes dispersion and the spectral weight of each probe.')+
+    hint('Choose or change the momentum path in Results using the saved hopping series.'));
+}
+
+function operatorChoices(ui,m,add) {
+  return operatorTypes(m).map(([kind,title,disabled])=>
+    ui.button('<span>'+title+'</span>'+math(({spin:'\\mathbf u\\cdot\\mathbf S_i',
+      moment:'\\mathbf u\\cdot\\boldsymbol\\mu_i',bond:'\\mathbf S_i^{\\mathsf T} A \\mathbf S_j',
+      bond_energy:'\\mathbf S_i^{\\mathsf T} J_{ij}\\mathbf S_j',onsite:'A_i=A_i^\\dagger'})[kind]),
+      ()=>add(kind),'line-item','Add '+title,disabled?'disabled':'')).join('')+
+    (!canUseMatrices(m)?hint('On-site matrices require quantum sites of dimension at most 32.'):'');
+}
+
+export function measurements(ui,p,m,studio,state) {
+  if (p.kind!=='high_temperature') return referenceMeasurements(ui,p,m,state);
+  const {button,select,num,check}=ui,probes=p.probes,idx=selectedIndex(p);
+  let summary='';
+  summary+=row('Susceptibility',select('Susceptibility',
+    [['all','All pairs'],['diagonal','Diagonal only'],['selected','Choose pairs'],['none','Means only']],
+    p.response,value=>p.response=value));
+  if (p.response==='selected') summary+='<div class="calc-pairs">'+pairs(probes).map(([i,j])=>{
+    const id=pairKey(i,j);
+    return check(math('\\chi_{'+operatorTex(probes[i].name)+','+operatorTex(probes[j].name)+'}'),
+      p.pairs.includes(id),on=>p.pairs=on?[...p.pairs,id]:p.pairs.filter(x=>x!==id),
+      'Response '+probes[i].name+' '+probes[j].name);
+  }).join('')+'</div>';
+  if ((probes.length===1&&p.response==='all')||p.field_order!==2)
+    summary+=row('Field derivative order',num('Field derivative order',p.field_order,v=>p.field_order=v,{min:2,integer:true}));
+  summary+=check('Equal-time covariances',p.covariance,on=>p.covariance=on);
 
   function add(opKind) {
     const stem={spin:'S',moment:'M',bond:'B',bond_energy:'E',onsite:'A'}[opKind];
@@ -240,23 +330,17 @@ export function measurements(ui,p,m,studio,state) {
     const name=stem+i;
     p.selected=probes.length;p.site=0;
     probes.push({name,operator:makeOperator(opKind,m)});
-    if (!thermal&&!p.mean&&!p.field&&!p.dsf) p.mean=name;
     state.adding=false;
   }
 
   let list=probes.map((probe,i)=>button('<span>'+types[probe.operator.kind]+'</span><span class="calc-formula">'+
     math(formula(probe))+'</span>'+icon('right'),()=>{p.selected=i;p.site=0;state.adding=false;},
     'line-item calc-probe','Edit '+probe.name,'aria-pressed="'+(i===idx&&!state.adding)+'"')).join('');
-  if (state.adding) list+='<div class="calc-add">'+operatorTypes(m).map(([kind,title,disabled])=>
-    button('<span>'+title+'</span>'+math(({spin:'\\mathbf u\\cdot\\mathbf S_i',
-      moment:'\\mathbf u\\cdot\\boldsymbol\\mu_i',bond:'\\mathbf S_i^{\\mathsf T} A \\mathbf S_j',
-      bond_energy:'\\mathbf S_i^{\\mathsf T} J_{ij}\\mathbf S_j',onsite:'A_i=A_i^\\dagger'})[kind]),
-      ()=>add(kind),'line-item','Add '+title,disabled?'disabled':'')).join('')+
-    (!canUseMatrices(m)?hint('On-site matrices require quantum sites of dimension at most 32.'):'')+'</div>';
+  if (state.adding) list+='<div class="calc-add">'+operatorChoices(ui,m,add)+'</div>';
   else if (!probes.length) list=hint('Add an operator to request a mean or response.');
   const controls=button(state.adding?'Cancel':icon('plus')+'Add operator',()=>state.adding=!state.adding,'action');
-  const path=(thermal?p.covariance:p.excitation||p.dsf)?momenta(ui,p,studio,!thermal):'';
-  return section(thermal?'Thermal response':'Ground-state observables',summary)+path+
+  const path=p.covariance?momenta(ui,p,studio,false):'';
+  return section('Thermal response',summary)+path+
     section('Operators',list,controls)+
     (probes.length&&!state.adding?operatorEditor(ui,p,m,idx):'');
 }

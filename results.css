@@ -143,8 +143,7 @@
   color:var(--ink);border-top:1px solid var(--line);padding:6px 0;
   max-height:5rem;overflow:auto;font-size:14px
 }
-#results-space .r-momentum {justify-content:space-between;margin-top:12px}
-#results-space [data-result=seek] {width:100%;padding:0;touch-action:pan-y}
+#results-space .r-momentum {gap:10px}
 #results-space .r-export {max-height:calc(100dvh - 8px);overflow:auto}
 #results-space .r-export-formats {display:flex;border-bottom:1px solid var(--line)}
 #results-space .r-export-formats button {padding-inline:8px}
@@ -207,7 +206,6 @@
   #results-space .r-actions button {font-size:13px;padding-inline:6px}
   #results-space .r-overview {flex-basis:100%}
   #results-space .r-tools select {font-size:14px;flex:1 1 155px}
-  #results-space .r-main:has([data-result=normalization]:not([hidden])) .r-tools select {flex-basis:calc(100% - 148px)}
   #results-space .r-under > div {justify-content:space-between}
   #results-space .r-under label:has([data-result=from]), #results-space .r-under label:has([data-result=to]) {flex:1 0 45%}
   #results-space .r-under [data-result=from], #results-space .r-under [data-result=to] {flex:1 1 auto}
@@ -222,4 +220,42 @@
   #results-space .r-fits {gap:5px}
   #results-space .r-bottom .r-box > .row {gap:5px}
   #results-space .r-history h2 {font-size:19px}
+}
+
+#results-space .r-path-editor {
+  container-type:inline-size; width:100%; max-width:640px; margin:0 auto;
+  padding:8px 0 12px; border-bottom:1px solid var(--line)
+}
+#results-space .r-path-editor .block {padding-top:2px}
+#results-space .r-path-editor .path-row input {min-width:0;width:100%;padding-inline:4px}
+#results-space .r-path-editor [role=alert] {color:var(--error)}
+#results-space [data-result=edit-path][aria-expanded=true] {background:var(--selected)}
+#results-space .r-history .run-search,
+#results-space .r-history .run-confirm {display:flex;align-items:center;gap:10px;padding:0 18px 12px}
+#results-space .r-history .run-search input {margin:0;flex:1;min-width:0}
+#results-space .r-history .run-confirm {flex-wrap:wrap;justify-content:flex-end;font-size:14px}
+#results-space .r-history .run-confirm span {flex:1 1 240px}
+#results-space .r-history .run-confirm button:last-child,
+#results-space .r-history .clear-runs {color:var(--error)}
+#results-space .run-delete {margin:9px 0;color:var(--muted)}
+#results-space .run-delete:hover {color:var(--error);background:var(--subtle)}
+.plot-menu {
+  position:fixed;inset:auto;margin:0;min-width:154px;padding:5px;
+  background:white;border:1px solid var(--line);border-radius:7px;box-shadow:0 4px 18px #0002
+}
+.plot-menu button {width:100%;display:flex;justify-content:flex-start;border:0;padding:7px 11px}
+.plot-menu button:focus-visible {outline-offset:-2px}
+#results-space .r-modes {display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;padding-block:7px;border-bottom:1px solid var(--line)}
+#results-space .r-modes .hint {margin:0}
+#results-space .r-modes select {max-width:190px}
+#results-space .r-view:has(.r-excitations) {grid-template-rows:minmax(min-content,1fr) auto}
+#results-space .r-excitations {grid-column:1/-1}
+#results-space .r-excitations .r-scroll {max-height:23dvh}
+#results-space .r-excitations .r-momentum {display:flex;align-items:center;gap:8px}
+#results-space .r-excitations [data-result=path] {margin:0;overflow:auto}
+#results-space .r-excitations [data-result=momentum] {overflow:auto;max-width:57vw}
+@media(max-width:540px) {
+  #results-space .r-modes .switch {display:flex;width:100%;flex-wrap:wrap}
+  #results-space .r-modes .switch button {font-size:13px;padding-inline:5px;flex:auto}
+  #results-space .r-excitations h2 {width:100%}
 }

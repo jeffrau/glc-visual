@@ -1,4 +1,4 @@
-// Translate the browser's physical spin model into the GLC 0.32.3 native
+// Translate the browser's physical spin model into the GLC 0.32.4 native
 // request. Keep the original site and bond indices until all probes are placed.
 import {add,sub,dot,cross,norm} from '../src/model/geometry.js';
 import {modelHash as model_hash} from './model-hash.js';
@@ -333,6 +333,9 @@ function expansion_options(options,view) {
     'Automatic symmetry needs spglib and is unavailable in this build');
   check(options.arithmetic==null||options.arithmetic==='floating',"Only GLC's default floating solver is available");
   const limits={...options.limits};
+  if(limits.max_clusters==null) delete limits.max_clusters;
+  else check(Number.isInteger(limits.max_clusters)&&limits.max_clusters>0&&limits.max_clusters<=0xffffffff,
+    'max_clusters must be a positive wasm32 count or null');
   for(const key of ['max_support_workspace_bytes','max_local_workspace_bytes']) {
     if(!Object.hasOwn(limits,key)) limits[key]=budget;
     check(Number.isInteger(limits[key])&&limits[key]>0&&limits[key]<=budget,

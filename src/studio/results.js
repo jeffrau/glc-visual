@@ -6,6 +6,7 @@ import {stopAnalysis} from '../series/analysis.js';
 import {dispersion, hasDispersion} from './dispersion.js';
 
 const icons = {
+  trash:'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7',
   history:'M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2',
   save:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
   arrow:'M4 12h16m-7-7 7 7-7 7', down:'M6 9l6 6 6-6',
@@ -51,11 +52,31 @@ function historyDialog(api, root, active, compare, onOpen) {
   dialog.setAttribute('aria-label',compare?'Compare calculations':'Calculation history');
   dialog.innerHTML='<div class="row"><h2>'+(compare?'Compare with another calculation':'Calculation history')+'</h2>'+
     '<button class="icon" aria-label="Close">'+icon('close')+'</button></div>'+
-    '<input type="search" aria-label="Search calculations" placeholder="Search calculations" autofocus>'+
+    '<div class="run-search"><input type="search" aria-label="Search calculations" placeholder="Search calculations" autofocus>'+
+    '<button class="clear-runs">Clear all</button></div>'+
+    '<div class="run-confirm" hidden><span></span><button>Cancel</button><button>Delete all</button></div>'+
     '<div class="r-run-list"></div><div class="row"><span role="status">Opening history…</span>'+
     '<button class="small" hidden>'+icon('undo')+'Undo</button></div>';
   const search=dialog.querySelector('input'), list=dialog.querySelector('.r-run-list');
   const status=dialog.querySelector('[role=status]'), undo=dialog.querySelector('button.small');
+  const clear=dialog.querySelector('.clear-runs'),confirm=dialog.querySelector('.run-confirm');
+  const [cancel,erase]=confirm.querySelectorAll('button');
+  clear.hidden=compare;
+  function confirming(on) {
+    confirm.hidden=!on;
+    list.inert=search.disabled=clear.disabled=undo.disabled=on;
+    (on?cancel:clear).focus();
+  }
+  cancel.onclick=()=>confirming(false);
+  erase.onclick=async()=>{
+    cancel.disabled=erase.disabled=true;
+    try {
+      await api.clearAll();
+      removed=true;dialog.close();
+    } catch(e) {
+      cancel.disabled=erase.disabled=false;confirming(false);issue(e);
+    }
+  };
   let removed=false;
   const issue=e=>status.textContent=e.message||String(e);
   root.append(dialog);
@@ -64,6 +85,12 @@ function historyDialog(api, root, active, compare, onOpen) {
   dialog.showModal();
   async function reload() {
     const all=await api.history();
+    clear.disabled=!all.length;
+    clear.onclick=()=>{
+      confirm.querySelector('span').textContent='Permanently delete all '+all.length+
+        ' saved calculation'+(all.length===1?'':'s')+' in this browser? Your model draft stays.';
+      confirming(true);
+    };
     const entries=all.filter(item=>!compare||item.id!==active?.id);
     function show() {
       const query=search.value.trim().toLowerCase();
@@ -87,6 +114,9 @@ function historyDialog(api, root, active, compare, onOpen) {
           when.append(el('b','Current'));
         }
         when.append(el('time',new Date(updated).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})));
+        const size=ref.bytes>=1048576?ref.bytes/1048576:ref.bytes/1024;
+        details.push(size.toLocaleString(undefined,{maximumFractionDigits:1})+(ref.bytes>=1048576?' MiB':' KiB'));
+        if (run?.version) details.push('GLC '+run.version);
         const name=el('span','','run-line');
         name.append(el('strong',title));
         open.append(name,when,el('span',details.join(' · '),'run-settings'));
@@ -102,10 +132,10 @@ function historyDialog(api, root, active, compare, onOpen) {
         };
         row.append(open);
         if (!compare) {
-          const menu=el('details','','run-more'),summary=el('summary','•••');
-          summary.setAttribute('aria-label','Details for '+title);
-          const info=el('div',[...version,(ref.bytes/1024).toLocaleString(undefined,{maximumFractionDigits:1})+' KiB'].join(' · '));
-          const remove=el('button','Remove','small');
+          const remove=el('button','','icon run-delete');
+          remove.innerHTML=icon('trash');
+          remove.title='Delete '+title;
+          remove.setAttribute('aria-label',remove.title);
           remove.onclick=async()=>{
             remove.disabled=true;
             try {
@@ -124,7 +154,7 @@ function historyDialog(api, root, active, compare, onOpen) {
               await reload();
             } catch(e){issue(e);remove.disabled=false;}
           };
-          info.append(remove);menu.append(summary,info);row.append(menu);
+          row.append(remove);
         }
         list.append(row);
       }
@@ -141,8 +171,13 @@ function historyDialog(api, root, active, compare, onOpen) {
 
 function diagnostics(entry, box) {
   const {data,run}=entry, facts=el('div','','r-facts');
+  const peak=data.enumeration?.inventory_peak_bytes;
+  const cap=data.input.limits?.max_clusters;
   const fields=[['Version','GLC '+data.software_version],['Revision',run?.revision?.slice(0,10)],
     ['Algorithm',data.algorithm],['Clusters',data.cluster_count?.toLocaleString()],
+    ['Cluster limit',cap!=null?cap.toLocaleString():peak!=null?'Automatic':null],
+    ['Estimated peak inventory',peak==null?null:peak<1024?peak+' B':
+      peak<2**20?(peak/1024).toFixed(1)+' KiB':(peak/2**20).toFixed(1)+' MiB'],
     ['Arithmetic',data.arithmetic || 'floating'],['Decimal digits',data.arithmetic_decimal_digits],
     ['Time',Number.isFinite(run?.seconds)?+run.seconds.toPrecision(4)+' s':null]];
   for (const [name,value] of fields) if (value!=null) {
@@ -212,6 +247,7 @@ function heading(api, entry, root, compare, history, choose) {
   for (const f of ['SVG','PDF','PNG','TIFF']) formats.append(item(f,null,f));
   menu.append(formats);
   item('Plot in Python',null,'script');
+  item('Weight coefficients (.csv)',null,'weights').hidden=true;
   const name=(data.model||entry.name)+'.json';
   item('GLC result (.json)',()=>api.download(name,record.text));
   if (record.sitesText) item('Site map (.sites.json)',()=>api.download(name+'.sites.json',record.sitesText));
@@ -237,8 +273,9 @@ const figureSettings=String.raw`<div class="r-options" data-result="options" hid
     <label><input type="checkbox" data-result="key"> Legend</label>
     <select data-result="corner" aria-label="Legend position"><option value="auto">Auto</option><option value="left">Left</option><option value="right">Right</option></select>
   </div>
-  <div><label>Palette <select data-result="palette">
-    <option value="contrast">High contrast</option><option value="accessible">Okabe–Ito</option>
+  <div><label data-result="normalization">Normalization <select data-result="per"><option value="site">Per site</option><option value="cell">Per cell</option></select></label>
+    <label>Palette <select data-result="palette">
+    <option value="reds">Red to black</option><option value="contrast">High contrast</option><option value="accessible">Okabe–Ito</option>
     <option value="blues">Blues</option><option value="ink">Graphite</option></select></label>
     <div data-result="curve-colors"></div></div>
   <div><label>Horizontal <input type="text" data-result="x" maxlength="160"></label>
@@ -250,10 +287,9 @@ const figureSettings=String.raw`<div class="r-options" data-result="options" hid
     <small data-result="point-summary"></small><button class="small" data-result="clear-data" hidden>Remove data</button></div>
 </div>`;
 
-const chartHost='<div class="chart" aria-label="Plot. Drag a box to zoom, Shift or middle-drag to pan, click to move marker, double-click to reset. Drag and pinch on touchscreens."></div>';
+const chartHost='<div class="chart" aria-label="Plot. Right-click for Back, Zoom out or Reset. Drag a box to zoom, Shift or middle-drag to pan, click to move marker, double-click to reset. Drag and pinch on touchscreens."></div>';
 const chartHeader='<div class="r-tools"><select data-result="series" aria-label="Series"></select>';
 const graph=chartHeader+
-  '<div class="switch" data-result="normalization" role="group" aria-label="Normalization"><button data-result="site">Per site</button><button data-result="cell">Per cell</button></div>'+
   '<div class="switch" data-result="axis-select" role="group" aria-label="Horizontal variable"></div><select data-result="variable" hidden></select>'+
   '<div class="r-legend" data-result="legend"></div>'+
   '<button data-result="reset" title="Reset both axes">'+icon('undo')+'Reset</button>'+
@@ -317,7 +353,8 @@ function viewer(api,entry,host,letter,history,choose,onChange,onMove) {
   heading(api,entry,host.querySelector('.r-head'),letter,history,choose);
   if (letter) $('title').prepend(el('span',letter,'r-letter'));
   const bands=hasDispersion(entry);
-  const last=project.figures.findLast(f=>f.result===record.id && Object.hasOwn(data.series,f.series))?.series;
+  const hiddenWeight=key=>bands&&data.dynamics&&/^one_particle_weight_q\d+_probe\d+/.test(key);
+  const last=project.figures.findLast(f=>f.result===record.id && !hiddenWeight(f.series) && Object.hasOwn(data.series,f.series))?.series;
   let active, selected=last || (bands?'@dispersion':defaultSeries(data));
   const notice=e=>api.error(e.message||String(e));
   function show(name) {
@@ -330,19 +367,21 @@ function viewer(api,entry,host,letter,history,choose,onChange,onMove) {
     bottom.innerHTML=spectrum?'':numbers+approximants;
     typeset(host);
     const select=$('series');
-    if (bands) select.add(new Option('Dispersion','@dispersion'));
+    if (bands) select.add(new Option(data.dynamics?'One-particle spectrum':'Dispersion','@dispersion'));
     const groups=tree(data,per);
     for (const [label,keys] of groups) {
       const group=el('optgroup');group.label=label;
       for (const key of keys) {
+        if (hiddenWeight(key)) continue;
         const option=new Option(seriesLabel(data,key).title,key);
         option.title=key;group.append(option);
       }
-      select.append(group);
+      if (group.childElementCount) select.append(group);
     }
     select.value=name;
     select.onchange=()=>onChange(select.value);
     $('save-script').hidden=spectrum;
+    $('save-weights').hidden=true;
     for (const f of ['SVG','PDF','PNG','TIFF']) $('save-'+f).disabled=false;
     const chart=top.querySelector('.chart');
     if (spectrum) {
@@ -355,14 +394,11 @@ function viewer(api,entry,host,letter,history,choose,onChange,onMove) {
     badge.append(el('span','','r-plot-mode'));
     badge.lastChild.dataset.result='plot';
     $('known').before(badge);
-    for (const option of ['site','cell']) {
-      const button=$(option);
-      const target=name.replace(/_per_(site|cell)$/, '_per_'+option);
-      button.setAttribute('aria-pressed',String(per===option));
-      $('normalization').hidden=!/_per_(site|cell)$/.test(name);
-      button.disabled=!Object.hasOwn(data.series,target);
-      button.onclick=()=>{if (target!==name) onChange(target);};
-    }
+    const alternate=name.replace(/_per_(site|cell)$/,per==='site'?'_per_cell':'_per_site');
+    $('normalization').hidden=alternate===name||!Object.hasOwn(data.series,alternate);
+    $('per').value=per;
+    $('per').onchange=()=>onChange(alternate);
+    if (/_per_(site|cell)$/.test(name)) badge.append(' · per '+per);
     coefficients($,series,name,api);
     function options(show) {
       $('figure').setAttribute('aria-expanded',show);

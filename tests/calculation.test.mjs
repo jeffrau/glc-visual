@@ -5,6 +5,8 @@ import Model from '../studio/js/model.js';
 import {defaultPlan,planFromRun,samplePath,specification,validatePlan} from '../src/studio/plan.js';
 import {expandModel,importModel,remapLegacyProbes} from '../src/studio/model.js';
 import {makeOperator} from '../src/compute/measurements.js';
+import {pathSamples} from '../src/studio/path-editor.js';
+import {limitError,progressText} from '../src/studio/calculation.js';
 import {example,loadRuntime} from '../tools/node-runtime.mjs';
 
 const solve=(studio,settings)=>specification(expandModel(studio,Model),studio,{...defaultPlan(),...settings});
@@ -83,7 +85,11 @@ test('reciprocal paths include each join once and follow open-boundary axis orde
   const m=Examples.lattice('square');
   m.cell.open=[true,false,false];
   const high=solve(m,{kind:'high_field',path,pathSteps:1,dsf:true});
-  assert.deepEqual(high.measurements[0].momenta,[[0,0,0],[.5,0,0],[.5,1,0]]);
+  assert.deepEqual(high.measurements[0],{kind:'excitations'});
+  assert.deepEqual(high,solve(m,{kind:'high_field',path:[],pathSteps:7,dsf:true}));
+  const {qs,positions}=pathSamples({path,pathSteps:1},m.cell);
+  assert.deepEqual(qs,[[0,0,0],[.5,0,0],[.5,1,0]]);
+  assert.deepEqual(positions,path.map(point=>point.q));
   assert.equal(high.measurements[1].kind,'dynamical_structure_factor');
   const thermal=solve(m,{covariance:true,momenta:[path[2].q]});
   assert.deepEqual(thermal.measurements.at(-1).momenta,[[.5,1,0]]);
@@ -100,10 +106,79 @@ test('guard incomplete or mismatched probes and unsupported solver settings',()=
   assert.throws(()=>validatePlan({...defaultPlan(),path:[{q:[0]}]}),/momenta/);
   assert.throws(()=>solve(m,{order:1}),/order 2/);
   assert.throws(()=>solve(m,{order:2,field_order:3}),/derivative order/);
-  assert.throws(()=>solve(m,{kind:'ising',auxiliary_field:1,dsf:true}),/auxiliary shift/);
+  assert.throws(()=>solve(m,{kind:'ising',auxiliary_field:1,dsf:true}),/auxiliary field/);
   assert.throws(()=>solve(m,{kind:'high_field',algorithms:{high_field:'virtual'},dsf:true}),/Virtual/);
   assert.throws(()=>solve(m,{kind:'high_field',algorithms:{high_field:'sites'},customField:false}),/Induced sites/);
   m.classical=true;
   assert.throws(()=>solve(m,{kind:'ising'}),/classical/);
   assert.throws(()=>solve(m,matrix),/Reset A/);
+});
+
+test('static, mean and spectral probes remain independent through import',()=>{
+  const m=Examples.lattice('square');
+  const probes=['x','y','z'].map((name,i)=>({name,operator:{kind:'spin',direction:[0,1,2].map(j=>+(j===i))},spectral:i===2}));
+  const run=solve(m,{kind:'ising',mean:'x',field:'y',dsf:true,probes});
+  const [mean,response,excitation,weights]=run.measurements;
+  assert.equal(mean.name,'x');assert.equal(response.name,'y');
+  assert.deepEqual(excitation,{kind:'excitations'});
+  assert.deepEqual(Object.keys(weights.probes),['z']);
+  assert.deepEqual(solve(m,planFromRun(run)),run);
+  const legacy=solve(m,{kind:'ising',dsf:true,probes:probes.map(({name,operator})=>({name,operator}))});
+  assert.deepEqual(Object.keys(legacy.measurements.at(-1).probes),['x','y','z']);
+});
+test('the order and the cluster size use separate labels and limit errors name the control',()=>{
+  const run={expansion:{order:4,limits:{}}};
+  assert.match(progressText(run,{size:5,count:3400}),/Cluster size 5.*3,400/);
+  assert.equal(limitError(run,'cluster count exceeds max_clusters'),undefined);
+  run.expansion.limits.max_clusters=125000;
+  const error=limitError(run,'cluster count exceeds max_clusters');
+  assert.match(error.text,/Order 4.*125,000.*Automatic/);
+  assert.equal(error.label,'Maximum clusters');
+  assert.equal(limitError(run,'renormalized blocks exceed max_clusters').label,'Maximum clusters');
+  const memory='cluster inventory exceeds max_support_workspace_bytes';
+  assert.match(limitError(run,memory).text,/1,024 MiB.*browser maximum/);
+  run.expansion.limits.max_support_workspace_bytes=2**20;
+  assert.equal(limitError(run,memory).label,'Support workspace');
+  assert.match(limitError(run,memory).text,/1 MiB.*Increase Support workspace/);
+  assert.equal(limitError(run,'cumulants exceed max_local_workspace_bytes').label,'Local workspace');
+  assert.equal(limitError(run,'Different solver failure'),undefined);
+});
+test('dispersion and spectral weights can be resampled from one stored expansion',async()=>{
+  const {dispatch}=await loadRuntime();
+  const {model,plan}=Examples.project('square_af');
+  const run=solve(model,{...plan,order:3,dsf:true,probes:[{name:'mx',operator:{kind:'spin',direction:[1,0,0]}}]});
+  const saved=dispatch({op:'run',run});
+  assert.equal(saved.type,'done',saved.error?.message);
+  const {handle}=dispatch({op:'load',text:saved.value.text}).value;
+  const momenta=[[.125,.25,0],[.25,0,0]];
+  const bands=dispatch({op:'spectrum',handle,momenta,order:3,at:1});
+  assert.equal(bands.type,'done',bands.error?.message);
+  assert.equal(bands.value.length,2);assert.equal(bands.value[0].probes.length,1);
+  const copy=structuredClone(run);
+  copy.measurements[0].momenta=momenta;
+  const stored=JSON.parse(dispatch({op:'run',run:copy}).value.text);
+  assert.deepEqual(bands.value.map(b=>b.energies),stored.bands.map(b=>b.energies));
+  for(const [i,point] of bands.value.entries()) {
+    const actual=point.probes[0],expected=stored.dynamics.momenta[i].probes[0];
+    assert.equal(actual.name,expected.name);
+    const near=(a,b)=>{
+      assert.equal(a.length,b.length);
+      a.forEach((x,j)=>assert.ok(Math.abs(x-b[j])<1e-13));
+    };
+    near(actual.band_weights,expected.band_weights);
+    near(actual.total_weight_series.coefficients,expected.total_weight_series.coefficients);
+  }
+});
+
+test('automatic inventory budgeting survives import, editing and saving a plan',()=>{
+  const m=Examples.lattice('square');
+  const original=solve(m,{});
+  const manual=solve(m,{limits:{max_clusters:123456}});
+  assert.deepEqual(solve(m,planFromRun(manual)),manual);
+  const p=planFromRun(manual);
+  p.limits.max_clusters=null;
+  validatePlan(p);
+  assert.deepEqual(solve(m,p),original);
+  assert.equal(manual.expansion.limits.max_clusters,123456);
+  for(const n of [0,-1,1.5,2**32]) assert.throws(()=>solve(m,{limits:{max_clusters:n}}),/limit|clusters/);
 });

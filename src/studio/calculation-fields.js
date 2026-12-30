@@ -40,7 +40,7 @@ export function controls() {
   function num(label,value,change,options={}) {
     const {min,max,integer=false,optional=false}=options;
     const display=value==null?'':Model.format(value);
-    const placeholder=optional?' placeholder="Default"':'';
+    const placeholder=optional?' placeholder="'+esc(options.placeholder??'Default')+'"':'';
     return '<input type="text" class="num" autocomplete="off" spellcheck="false" aria-label="'+esc(label)+
       '" value="'+esc(display)+'" title="'+esc(value??label)+'"'+placeholder+(integer?' inputmode="numeric"':'')+bind(el=>{
         if (optional&&!el.value.trim()) return change(null);
