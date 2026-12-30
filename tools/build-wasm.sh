@@ -16,7 +16,7 @@ git -C "$GLC_REPO" archive "$revision" | tar -xf - -C "$work/src"
 
 # Version-specific workaround for Clang and the explicit Series constructor.
 # Only change the temporary archive.
-if [[ "$revision" == 78ab0380c50e06576630acacf2ba67dd8e444a85 ]]; then
+if [[ "$revision" == 03a60168757de7159868067e65369675134e13d3 ]]; then
     file="$work/src/src/high_temperature.cpp"
     grep -Fqx '            Job job{};' "$file"
     sed -i 's/^            Job job{};$/            auto job = Job();/' "$file"

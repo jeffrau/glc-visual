@@ -1669,19 +1669,19 @@
       "dimension": 1,
       "lattice": [
         [
-          1.0,
-          0.0,
-          0.0
+          1,
+          0,
+          0
         ],
         [
-          0.0,
-          1.0,
-          0.0
+          0,
+          1,
+          0
         ],
         [
-          0.0,
-          0.0,
-          1.0
+          0,
+          0,
+          1
         ]
       ],
       "mu_b": 1,
@@ -1714,24 +1714,24 @@
           ],
           "kind": "block",
           "position": [
-            0.0,
-            0.0,
-            0.0
+            0,
+            0,
+            0
           ],
           "spins": [
             {
               "position": [
-                0.0,
-                0.0,
-                0.0
+                0,
+                0,
+                0
               ],
               "twice_spin": 1
             },
             {
               "position": [
                 0.5,
-                0.0,
-                0.0
+                0,
+                0
               ],
               "twice_spin": 1
             }
@@ -1881,7 +1881,7 @@
   },
   "peak_batch_dense_workspace_estimate": 1393512,
   "phase_seconds": {
-    "total": 0.0192959
+    "total": 0.016360368
   },
   "physical_spins_per_cell": 2,
   "pruned_bridge_clusters": 0,
@@ -1930,7 +1930,7 @@
     }
   },
   "sites_per_cell": 2,
-  "software_version": "0.32.1",
+  "software_version": "0.32.2",
   "sparse_wave_solves": 2,
   "sparse_waves": true,
   "vacuum_bridge_bound": false,

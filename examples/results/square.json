@@ -35,19 +35,19 @@
         {
           "J": [
             [
-              1.0,
-              0.0,
-              0.0
+              1,
+              0,
+              0
             ],
             [
-              0.0,
-              1.0,
-              0.0
+              0,
+              1,
+              0
             ],
             [
-              0.0,
-              0.0,
-              1.0
+              0,
+              0,
+              1
             ]
           ],
           "a": 0,
@@ -61,19 +61,19 @@
         {
           "J": [
             [
-              1.0,
-              0.0,
-              0.0
+              1,
+              0,
+              0
             ],
             [
-              0.0,
-              1.0,
-              0.0
+              0,
+              1,
+              0
             ],
             [
-              0.0,
-              0.0,
-              1.0
+              0,
+              0,
+              1
             ]
           ],
           "a": 0,
@@ -88,19 +88,19 @@
       "dimension": 2,
       "lattice": [
         [
-          1.0,
-          0.0,
-          0.0
+          1,
+          0,
+          0
         ],
         [
-          0.0,
-          1.0,
-          0.0
+          0,
+          1,
+          0
         ],
         [
-          0.0,
-          0.0,
-          1.0
+          0,
+          0,
+          1
         ]
       ],
       "mu_b": 1,
@@ -108,9 +108,9 @@
       "sites": [
         {
           "position": [
-            0.0,
-            0.0,
-            0.0
+            0,
+            0,
+            0
           ],
           "twice_spin": 1
         }
@@ -150,7 +150,7 @@
   },
   "model": "Square Heisenberg antiferromagnet",
   "phase_seconds": {
-    "enumeration": 0.143572283
+    "enumeration": 0.142031351
   },
   "schema_version": 1,
   "series": {
@@ -354,7 +354,7 @@
     }
   },
   "sites_per_cell": 1,
-  "software_version": "0.32.1",
+  "software_version": "0.32.2",
   "source_convention": "H(source)=H-source*Q; susceptibility=d<Q>/d(source)",
   "spin_reversal": {
     "enabled": true,

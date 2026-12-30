@@ -10,6 +10,9 @@ for (const key of ['square', 'planar', 'dimer']) {
   const result = dispatch({ op: 'run', run });
   if (result.type === 'error') throw new Error(result.error.traceback);
   const path = 'examples/results/' + key + '.json';
-  await writeFile(path, result.value.text);
+  // Keep the examples readable. A grouped site map distinguishes 1.0 from 1.
+  const data = JSON.parse(result.value.text, (_, value, context) =>
+    typeof value === 'number' ? JSON.rawJSON(context.source) : value);
+  await writeFile(path, JSON.stringify(data, null, 2) + '\n');
   if (result.value.sitesText) await writeFile(path + '.sites.json', result.value.sitesText);
 }

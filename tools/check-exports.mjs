@@ -17,15 +17,44 @@ const dir=await mkdtemp(join(tmpdir(),'glc-exports-'));
 let cwd=dir;
 const python=(...args)=>execFileSync(process.env.PYTHON||'python3',['-B',...args],
   {cwd,encoding:'utf8',maxBuffer:32*1024*1024});
+// Compare Studio's shell search to the Crystal Geometry implementation in GLC.
+function shellCase(model) {
+  const {cell,sites}=expandModel(model,Model);
+  const shells=Model.findShells(model,3).map(({links})=>
+    links.map(({a,b,shift})=>[a,b,...shift]));
+  return {cell,positions:sites.map(s=>s.position),shells};
+}
+const cells=Object.keys(Model.lattices).map(id=>shellCase(Examples.lattice(id,.5)));
 const cases=new Map();
 for (const key of ['square','planar','dimer']) cases.set(key,await example(key));
 for (const {id} of Examples.entries) {
   const {model,plan}=Examples.project(id);
+  cells.push(shellCase(model));
   cases.set('studio-'+id,specification(expandModel(model,Model),model,{...defaultPlan(),...plan}));
 }
 let count=0,largest=0;
 try {
   assert.equal(python('-c','import glc; print(glc.__version__)').trim(),capabilities.glc);
+  await writeFile(join(dir,'cells.json'),JSON.stringify(cells));
+  const neighbours=python('-c',`
+import glc, json
+from pathlib import Path
+cells = json.loads(Path("cells.json").read_text())
+links = 0
+for index, case in enumerate(cells):
+    c = case["cell"]
+    cell = glc.unit_cell(*c["vectors"], dimension=c["dimension"], coordinates=c["coordinates"])
+    for pos in case["positions"]:
+        cell.add_site(pos)
+    for shell, expected in enumerate(case["shells"], 1):
+        bonds = glc.neighbours(cell, shell)
+        actual = [[b.a.index, b.b.index, *b.shift] for b in bonds]
+        if sorted(actual) != sorted(expected):
+            raise ValueError(f"Cell {index}, shell {shell} differs from native GLC")
+        links += len(actual)
+print(links)
+`);
+  console.log(cells.length,'cells matched native GLC across three shells and',neighbours.trim(),'links.');
   for (const [id,run] of cases) {
     const reply=dispatch({op:'run',run});
     assert.equal(reply.type,'done',reply.error?.message);
