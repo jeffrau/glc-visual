@@ -21,3 +21,18 @@ export async function triangularResponse() {
   run.expansion.order=8;
   return run;
 }
+
+// Shared regression for mixed magnetic-cell measurements. A count limit
+// catches accidental interaction enumeration before it consumes the worker.
+export async function neelResponse() {
+  const {default:Examples}=await import('../studio/js/examples.js');
+  const {default:Model}=await import('../studio/js/model.js');
+  const {expandModel}=await import('../src/studio/model.js');
+  const {defaultPlan,specification}=await import('../src/studio/plan.js');
+  const {model,plan}=Examples.project('square_af');
+  const snapshot=expandModel(model,Model);
+  const p={...defaultPlan(),...plan,order:4,excitation:true,mean:'mz',field:'mz'};
+  p.probes[0].operator.weights=Object.fromEntries(snapshot.sites.map((s,i)=>[s.id,i?-1:1]));
+  p.limits.max_clusters=512;
+  return specification(snapshot,model,p);
+}

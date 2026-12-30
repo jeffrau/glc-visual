@@ -3,7 +3,7 @@ import { startRuntime } from '../workers/runtime.js';
 import { lattices, latticeModel, displacement, shellLinks } from '../src/model/lattices.js';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { read, example, loadRuntime, triangularResponse } from '../tools/node-runtime.mjs';
+import { read, example, loadRuntime, triangularResponse, neelResponse } from '../tools/node-runtime.mjs';
 
 test('the Wasm solver computes all lattice examples', async () => {
   const { dispatch, capabilities } = await loadRuntime();
@@ -99,4 +99,31 @@ test('automatic growth passes 100,000 clusters and respects independent count an
   assert.deepEqual(expanded.series,data.series);
   for (const key in larger) assert.equal(expanded.input.limits[key],larger[key]);
   assert.match(result({max_support_workspace_bytes:2**32}).error.message,/max_support_workspace_bytes/);
+});
+
+test('Automatic evaluates a staggered Ising response and dispersion within a small cluster budget',async()=>{
+  const {dispatch}=await loadRuntime();
+  const run=await neelResponse();
+  const compute=(algorithm,order=4)=>{
+    const expansion={...run.expansion,order};
+    if (algorithm) expansion.algorithm=algorithm;
+    return dispatch({op:'run',run:{...run,expansion}});
+  };
+  function solve(algorithm) {
+    const r=compute(algorithm);
+    assert.equal(r.type,'done',r.error?.message);
+    return JSON.parse(r.value.text);
+  }
+  const result=solve();
+  assert.equal(result.algorithm,'sites');
+  assert.equal(result.static_calculation.finite_solves,9);
+  assert.equal(result.hopping.length,50);
+  assert.equal(result.series.susceptibility_per_site.coefficients[2],4/27);
+  const control=solve('abstract_graphs');
+  assert.equal(control.algorithm,'abstract_graphs');
+  for (const [name,s] of Object.entries(control.series))
+    assert.deepEqual(result.series[name].coefficients,s.coefficients,name);
+  const hopping=r=>Object.fromEntries(r.hopping.map(h=>[[h.a,h.b,...h.delta].join(','),h.coefficients]));
+  assert.deepEqual(hopping(result),hopping(control));
+  assert.match(compute('clusters').error.message,/max_clusters/);
 });

@@ -9,7 +9,7 @@ import Examples from '../studio/js/examples.js';
 import {expandModel} from '../src/studio/model.js';
 import {defaultPlan,specification} from '../src/studio/plan.js';
 import {runScript} from '../src/compute/scripts.js';
-import {loadRuntime,example,read,triangularResponse} from './node-runtime.mjs';
+import {loadRuntime,example,read,triangularResponse,neelResponse} from './node-runtime.mjs';
 
 const {dispatch,capabilities}=await loadRuntime();
 const builder=await read('py/glcapp/builder.py');
@@ -28,6 +28,7 @@ const cells=Object.keys(Model.lattices).map(id=>shellCase(Examples.lattice(id,.5
 const cases=new Map();
 for (const key of ['square','planar','dimer']) cases.set(key,await example(key));
 cases.set('triangular-automatic',await triangularResponse());
+cases.set('neel-response',await neelResponse());
 const spatial=await example('planar');
 spatial.measurements.push({kind:'covariances',momenta:[[.125,.375,0]]});
 cases.set('planar-spatial',spatial);
