@@ -16,10 +16,12 @@ Keep `.nojekyll` with the site and serve `.mjs` as JavaScript and `.wasm` as `ap
 
 The first draft is a honeycomb antiferromagnet. **New** starts a blank unit cell. **Examples** offers 12 starting lattices and 16 models with editable calculation plans. **Open** also reads a Swim Studio model, retaining crystal constraints, exchange tensors, fields and directions. Its spin-wave plan is replaced by a thermal GLC plan.
 
-- **Lattice** edits vectors, basis positions, global or local fields, open edges and supercells. Choose unconstrained entry or fit a layer or space group. Use fractions and arithmetic in numeric fields. Preview changes before applying a supercell. The Cells control changes only the displayed repetitions.
+- **Lattice** edits vectors, basis positions, global or local fields, open edges and supercells. Choose **No symmetry** for direct entry. Under **Symmetry**, search for a layer or space group by number or symbol, or filter by crystal system and point group. Numeric fields accept fractions and arithmetic. **Supercell** includes **Open edges**. Leave the repeats at one to open an edge without enlarging the cell. The Cells control changes only the displayed repetitions.
 - **Sites** edits positions, moment frames, local axes, single-ion tensors and spin spaces. Use a positive integer or half-integer quantum spin for all sites or override it by site or orbit. Classical Heisenberg, planar and Ising variables have unit length. A planar normal or Ising axis belongs to the spin space.
-- **Exchanges** edits a single translated bond, a shell or an orbit. Enter scalar, component or full tensor values. In an unconstrained model, use **Shared parameters** to add an energy times a coefficient matrix to several exchanges. **Use current values** replaces a formula with its evaluated tensor.
+- **Exchanges** edits a single translated bond, a shell or an orbit. Enter scalar, component or full tensor values. For a symmetry orbit, select a bond and edit or paste its full matrix in global or local coordinates. **Project onto symmetry** previews the allowed tensor. **Apply** updates all equivalent bonds in one undoable step. In an unconstrained model, use **Shared parameters** to add an energy times a coefficient matrix to several exchanges. **Use current values** replaces a formula with its evaluated tensor.
 - **Reference** selects the thermal trace, Ising axes or a high-field expansion. For high field, use the physical onsite terms or independent spin-space reference fields. Choosing **None** leaves stored directions available for later editing and omits them from thermal requests.
+
+**Add site** and **Add exchange** open below their lists. Toggle **Preview** to inspect the change. Press **Add site** or **Add exchange** to keep it, or close the form to discard it.
 
 Select spheres and bonds to edit them. Drag to rotate any model, including chains and layers. Shift-drag or middle-drag to pan. Choose **c** for a face-on view of a standard layer, or the cube to restore the default angle. Use the wheel or pinch to zoom. The desktop divider resizes the editor. On narrow screens tap a tab or drag the handle to resize the sheet.
 
@@ -57,9 +59,11 @@ Use **Units** to display Studio temperatures in kelvin or as $k_BT$ in your ener
 
 **Add dispersion** requests the one-particle hopping series. A dynamical structure factor includes this series and the probe transitions. In **Results**, **Edit path** reevaluates the stored series without running another cluster expansion. Enter momenta or choose symmetry points, then drag rows or use the arrow keys on a handle to reorder them. Each saved result remembers its own path.
 
-**Unpolarized neutrons** shows the one-particle intensity per site with a unit magnetic form factor,
+**Unpolarized neutrons** shows the one-particle intensity per site. With the default unit magnetic form factor, the intensity is
 
 $$I_\perp(\mathbf Q,\omega)=\sum_{\alpha,\beta}(\delta_{\alpha\beta}-\hat Q_\alpha\hat Q_\beta)\operatorname{Re}S_{\mu}^{\alpha\beta}(\mathbf Q,\omega).$$
+
+To include a magnetic form factor, choose **Sites** → **Magnetic ion** in the model, then check the ion’s form factor in **Results** under **Unpolarized neutrons**. The same ion applies to every site. The plot and the two weight exports include $|f(\mathbf Q)|^2$ when checked. Changing this setting leaves the energies, individual probes and stored series unchanged. Use physical lattice lengths in Å for the momentum dependence.
 
 The projection uses the full Cartesian scattering vector in the chosen zone. The intensity at $\mathbf Q=0$ is undefined, so the table shows a dash and the CSV leaves the weight blank. Other reciprocal lattice points have a defined direction. **CSV** exports one row per spectral line, combining degenerate branches. **Weight coefficients (.csv)** exports the projected series for the integrated one-particle weight. Saved results with all three unit magnetic moment probes on all sites and their cross terms can also show this view.
 
@@ -95,7 +99,8 @@ npm test
 npm run benchmark
 npx playwright install --with-deps chromium firefox webkit
 npm run test:browsers
-node tools/interactive.mjs
+node tools/interactive.mjs chromium firefox webkit
+node tools/model-editor.mjs chromium firefox webkit
 node tools/calculation-page.mjs chromium firefox webkit
 node tools/series-page.mjs chromium firefox webkit
 npm run build

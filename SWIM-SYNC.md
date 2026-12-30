@@ -1,6 +1,6 @@
 # Swim Studio imports
 
-The model workspace follows Swim Studio 0.6.0 at `f23e69c02f72357ad94f7660105fe4dcf0794f04`. The repositories have independent source trees. Updates and reviews are manual in both directions. Retain the [MIT notice](studio/LICENSE) and the notices under `studio/fonts` and `studio/js`.
+The model workspace follows Swim Studio 0.7.0 at `a0efde13cebe9329e36e84e1d610a74b938dba03`. The repositories have independent source trees. Updates and reviews are manual in both directions. Retain the [MIT notice](studio/LICENSE) and the notices under `studio/fonts` and `studio/js`.
 
 | Swim source | GLC Visual | Local changes |
 | --- | --- | --- |
@@ -8,6 +8,9 @@ The model workspace follows Swim Studio 0.6.0 at `f23e69c02f72357ad94f7660105fe4
 | `web/studio/js` | `studio/js` | Preserve filenames and classic script order. The model editing, symmetry, geometry, placement, constraints, notation and rendering modules remain recognizable. |
 | `app.js`, `sheet.js`, `context.js`, `viewer.js`, `units-ui.js` | Same names | GLC workspace routing, selections, initial cell repeats, reference and spin controls. Camera orientation and drag controls follow Swim in every dimension. `glc.js` and `couplings.js` contain GLC-specific behavior. |
 | `symmetry.js`, `symmetry-ui.js`, `supercell.js`, `examples.js` | Same names | Preserve site spin metadata, remap momenta and supply GLC plans and examples. |
+| `group-picker.js`, `inline-add.js`, `bond-editor.js`, `coordinates.js` | Same names | Group search, site and bond previews and symmetry-constrained tensor editing. GLC shows spin directions only for references that use them. |
+| `ion-picker.js`, `ions.js` | Same names | One ion for all sites. The optional weight correction lives in `src/studio/spectral-lines.js`. |
+| `web/studio/tests/symmetry-editor.cjs`, `magnetic.cjs` | `tools/model-editor.mjs`, `tools/calculation-page.mjs` | Browser checks for editing, previews and neutron spectra |
 | `web/studio/tests/symmetry.test.cjs` | `tests/symmetry.cjs` | Local bundle and GLC supercell and metadata tests |
 
 GLC owns the calculation and results modules in `src/studio`, the direct WebAssembly worker, file formats, series analysis and figure tools. Importing a compatible Swim JSON file uses the model only. A saved GLC Visual draft retains all editor constraints. An expanded GLC model is a list of physical sites and bonds.
@@ -18,6 +21,12 @@ GLC owns the calculation and results modules in `src/studio`, the direct WebAsse
 - Studio stores the laboratory field times the Bohr magneton in meV. The site frame supplies the moment matrix once. Preserve an imported GLC magnetic-moment scale. An independent high-field reference is a spin-space energy.
 - Reorder periodic axes first for GLC. Open edges cut crossing bonds. Use the reduced reciprocal cell and preserve Cartesian positions for oblique strips and slabs.
 - The editor’s symmetry expansion is independent of GLC’s optional spglib reduction. The serial browser solver receives explicit interactions and uses no solver-side symmetry reduction.
+
+## Magnetic form factors
+
+Swim Studio’s `tools/ions.py` builds the offline table from `spinwaves/ions.json`, the free-ion Landé factors in `spinwaves/neutrons.py` and the four-Gaussian Ir⁴⁺ fit from notebook 07. The 80 standard entries use the [periodictable 2.1.0 coefficients](https://sources.debian.org/src/python-periodictable/2.1.0-1/periodictable/magnetic_ff.py) from [Brown, International Tables C §4.4.5](https://onlinelibrary.wiley.com/iucr/itc/Cb/ch4o4v0001/). The Pr³⁺ $j_2$ row comes from [Sunny 0.7.8](https://github.com/SunnySuite/Sunny.jl/blob/v0.7.8/src/FormFactor.jl). The Yb³⁺ coefficients are rounded and Ce³⁺ uses a combined fit.
+
+Use the full scattering vector in Å$^{-1}$, including the reciprocal factor $2\pi$. The radial fits use $s=|\mathbf Q|/(4\pi)$. For entries with a Landé factor the amplitude is $j_0+(2/g-1)j_2$, where $j_2$ includes $s^2$. This $g$ is independent of the site moment tensor. Apply the squared amplitude once to the projected neutron weights and their coefficients.
 
 ## Shared crystal symmetry
 

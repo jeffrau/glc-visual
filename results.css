@@ -81,7 +81,8 @@
 #results-space .r-under output {gap:4px 18px;font-size:15px}
 #results-space .r-under output > span {white-space:nowrap}
 #results-space .chart {
-  position:relative;touch-action:none;user-select:none;
+  /* Keep the marker inside the chart while the resize observer repositions it. */
+  position:relative;touch-action:none;user-select:none;overflow-x:clip;
   cursor:crosshair;min-height:226px;flex:1 0 226px;
 }
 #results-space .chart:focus-visible {outline:2px solid var(--border)}

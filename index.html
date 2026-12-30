@@ -30,8 +30,13 @@
   <script defer src="studio/js/placement.js"></script>
   <script defer src="studio/js/examples.js"></script>
   <script defer src="studio/js/sheet.js"></script>
+  <script defer src="studio/js/inline-add.js"></script>
   <script defer src="studio/js/app.js"></script>
   <script defer src="studio/js/symmetry-ui.js"></script>
+  <script defer src="studio/js/group-picker.js"></script>
+  <script defer src="studio/js/bond-editor.js"></script>
+  <script defer src="studio/js/ions.js"></script>
+  <script defer src="studio/js/ion-picker.js"></script>
   <script defer src="studio/js/context.js"></script>
   <script defer src="studio/js/zone-points.js"></script>
   <script defer src="studio/js/zone.js"></script>
@@ -124,6 +129,38 @@
   <div id="status-message" role="alert" hidden></div>
   <div id="menu" class="file-menu" popover></div>
   <div id="context" role="menu" popover></div>
+  <div id="ion-picker" class="field-picker" popover="auto" role="group" aria-labelledby="ion-trigger">
+    <input id="ion-search" type="search" placeholder="Search element or ion" aria-label="Search element or ion" autocomplete="off" spellcheck="false">
+    <div id="ion-shells" class="switch" role="group" aria-label="Electron shell"></div>
+    <div id="ion-elements" role="group" aria-label="Elements"></div>
+    <div class="row">
+      <span id="ion-status" role="status"></span>
+      <button id="ion-clear" class="small">Clear ion</button>
+    </div>
+    <div id="ion-states" role="group" aria-label="Ionic state"></div>
+  </div>
+  <div id="group-picker" class="field-picker" popover="auto" role="group" aria-labelledby="group-trigger">
+    <input type="search" id="group-search" autocomplete="off" placeholder="Search by number or symbol" aria-label="Search by number or symbol" autofocus>
+    <div class="group-filters">
+      <label><span id="group-system-label"></span><select id="group-system"></select></label>
+      <label>Point group<select id="group-point"></select></label>
+    </div>
+    <div class="group-columns muted" aria-hidden="true"><span>No.</span><span>Symbol</span><span>System</span><span>Point group</span></div>
+    <div id="group-list"></div>
+    <div class="row"><span class="muted" id="group-count" role="status"></span>
+      <button id="group-reset" class="small">Reset filters</button></div>
+  </div>
+  <template id="bond-template">
+    <form id="bond-editor" aria-label="Edit bond tensor" tabindex="-1">
+      <div id="bond-matrix" class="tensor-view matrix"></div>
+      <div id="bond-status" role="status"></div>
+      <div class="row bond-buttons">
+        <button type="button" class="small" id="bond-project" aria-label="Project onto symmetry">Project<span> onto symmetry</span></button>
+        <div class="inline"><button type="button" class="small" id="bond-cancel">Cancel</button>
+          <button type="submit" class="small primary">Apply</button></div>
+      </div>
+    </form>
+  </template>
   <dialog id="project-units" aria-labelledby="units-title">
     <form id="units-form">
       <div class="row"><h2 id="units-title">Project units</h2>

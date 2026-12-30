@@ -99,16 +99,28 @@ const Coordinates=(()=>{
     const values=m.symmetry.orbits[i].g??terms.map(t=>t.initial);
     return {values,items:basis(terms.map(t=>transform(A,t.tensor,A).flat()),values,'cartesian','g')};
   }
+  function exchange_columns(m,analysis,index,local) {
+    const {a,b}=analysis.members[index].link;
+    return S.imageBasis(analysis,index).map(([,v])=>local?transform(spin(m,a),matrix(v),spin(m,b)).flat():v);
+  }
+  const combine=(columns,values)=>columns.reduce((sum,t,k)=>add(sum,mul(t,values[k])),Array(9).fill(0));
+  // Project in the displayed bond's frame. Each column is the image of one
+  // independent parent parameter, including for translated magnetic copies.
+  function fit_exchange(m,analysis,index,local,entries) {
+    M.ensure(entries.length===9&&entries.every(Number.isFinite),'Enter nine finite matrix elements.');
+    const columns=exchange_columns(m,analysis,index,local);
+    const values=S.project(columns.map(c=>({tensor:matrix(c)})),matrix(entries));
+    const projected=combine(columns,values);
+    M.ensure(projected.every(Number.isFinite),'Exchange values are out of range.');
+    const tolerance=1e-12*Math.max(...entries.map(Math.abs),...projected.map(Math.abs));
+    const deviations=sub(entries,projected).map(Math.abs);
+    return {values,projected,deviations,tolerance};
+  }
   function exchange(m,analysis,values,local,form,index=0) {
-    function columns(j) {
-      const {a,b}=analysis.members[j].link;
-      return S.imageBasis(analysis,j).map(([,v])=>local?transform(spin(m,a),matrix(v),spin(m,b)).flat():v);
-    }
-    const ref=columns(0),target=index?columns(index):ref;
+    const ref=exchange_columns(m,analysis,0,local),target=index?exchange_columns(m,analysis,index,local):ref;
     const items=basis(ref,values,form,'J');
-    const combine=v=>target.reduce((sum,t,k)=>add(sum,mul(t,v[k])),Array(9).fill(0));
     const convert=t=>form==='spherical'?spherical(t):t.map(x=>[x,0]);
-    return {items,entries:convert(combine(values)),images:items.map(t=>convert(combine(t.weights)))};
+    return {items,entries:convert(combine(target,values)),images:items.map(t=>convert(combine(target,t.weights)))};
   }
   function anisotropy(m,index,local) {
     const s=m.sites[index],A=local?spin(m,index):identity;
@@ -134,6 +146,6 @@ const Coordinates=(()=>{
       s.anisotropy=M.symmetric(transform(transpose(A),tensor,transpose(A)));
     }
   }
-  return {reciprocal,anisotropy,set_anisotropy,spin,moment,apply,transform,spherical,update,g_controls,exchange,matrix};
+  return {reciprocal,anisotropy,set_anisotropy,spin,moment,apply,transform,spherical,update,g_controls,exchange,fit_exchange,matrix};
 })();
 if (typeof module!=='undefined') module.exports=Coordinates;

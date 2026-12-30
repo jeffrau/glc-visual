@@ -26,10 +26,25 @@ export function spectralLines(point,channel) {
   });
 }
 
+// Free-ion Landé factors here are independent of the site's moment map.
+function magnetic_weight(ion,radius) {
+  const s2=(radius/(4*Math.PI))**2;
+  function radial(c) {
+    let sum=0;
+    for (let i=0;i<c.length-1;i+=2) sum+=c[i]*Math.exp(-c[i+1]*s2);
+    return sum+c.at(-1);
+  }
+  let f=radial(ion.j??ion.j0);
+  if (ion.g&&ion.g!==2) f+=(2/ion.g-1)*s2*radial(ion.j2);
+  const weight=f*f;
+  if (!Number.isFinite(weight)) throw Error('Form factor outside its numerical range. Check momentum and model units.');
+  return weight;
+}
+
 // Contract the complete Hermitian moment tensor with I - Q-hat Q-hat^T.
 // Its imaginary (antisymmetric) part cancels. Never infer missing cross
 // terms from diagonal weights. At exactly Q = 0 the direction is undefined.
-export function neutronSpectrum(points,probes,cartesianQs) {
+export function neutronSpectrum(points,probes,cartesianQs,ion=null) {
   if (!probes?.length||!points.length) return null;
   const indices=[0,1,2].map(i=>{
     const probe=probes.find(p=>momentAxis(p)===i);
@@ -40,6 +55,9 @@ export function neutronSpectrum(points,probes,cartesianQs) {
   for (const [i,point] of points.entries()) {
     const q=cartesianQs[i],length=norm(q);
     const u=q.map(x=>length?x/length:0);
+    // The GLC lattice is already in angstroms. Restore the 2π omitted
+    // from the path metric before evaluating the Swim intensity factor.
+    const scale=ion?magnetic_weight(ion,2*Math.PI*length):1;
     function project(tensor) {
       let sum=0;
       for (const [a,j] of indices.entries()) for (const [b,k] of indices.entries()) {
@@ -47,7 +65,7 @@ export function neutronSpectrum(points,probes,cartesianQs) {
         if (!Number.isFinite(value)) return NaN;
         sum+=(Number(a===b)-u[a]*u[b])*value;
       }
-      return sum;
+      return scale*sum;
     }
     const sample=[];
     for (const {bands,summed_tensor} of groups(point)) {

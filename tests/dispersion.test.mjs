@@ -70,3 +70,21 @@ test('neutron weight uses absolute reciprocal Q, cross terms, rotated axes and d
   }
   assert.equal(neutronSpectrum([{...fallback,band_tensors:[]}],probes,qs),null);
 });
+
+test('neutron form factors use absolute Q and scale weights and coefficients while preserving energies',()=>{
+  const probes=['a','b','c'].map((name,i)=>({name,kind:'moment',direction:[0,1,2].map(j=>+(j===i))}));
+  const tensor=[[1,0,0],[0,1,0],[0,0,1]];
+  const point={energies:[.25],probes,band_tensors:[tensor],total_tensor_series:[tensor]};
+  const qs=cartesianMomenta([[1],[0],[2]],[[2,0,0]]);
+  const ion={j0:[1,4,0],j2:[2,0,0],g:1};
+  const result=neutronSpectrum([point,point,point],probes,qs,ion);
+  for (const i of [0,2]) {
+    const expected=2*(Math.exp(-4*qs[i][0]**2/4)+2*qs[i][0]**2/4)**2;
+    assert.equal(result.lines[i][0].energy,.25);
+    assert.ok(Math.abs(result.lines[i][0].weight-expected)<1e-14);
+    assert.equal(result.coefficients[i][0],result.lines[i][0].weight);
+  }
+  assert.equal(result.lines[1][0].weight,null);
+  assert.deepEqual(result.coefficients[1],[null]);
+  assert.equal(neutronSpectrum([point],probes,qs).lines[0][0].weight,2);
+});

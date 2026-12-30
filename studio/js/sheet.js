@@ -16,7 +16,7 @@ const StudioSheet=(()=>{
   let level=0,previous='',drafting=false,drag=null;
   const enabled=()=>main.classList.contains('with-sheet');
   const stops=()=>[handle.offsetHeight+tabs.offsetHeight+foot.offsetHeight+2,
-    Math.round(innerHeight*.5),Math.round(innerHeight*.88)];
+    Math.round(innerHeight*(adding_item()? .59 : .5)),Math.round(innerHeight*.88)];
   function room(){
     if (!enabled()) return;
     main.style.setProperty('--sheet-room',Math.min(sheet.offsetHeight,stops()[1])+'px');
@@ -48,7 +48,7 @@ const StudioSheet=(()=>{
       level=workspace==='calculation'?1:0;
     }
     previous=workspace;
-    if (workspace==='model'&&draft&&!drafting) level=2;
+    if (workspace==='model'&&draft&&!drafting) level=adding_item()?Math.max(level,1):2;
     drafting=!!draft;
     if (!drag) set(level);
   }

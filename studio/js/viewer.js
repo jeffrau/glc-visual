@@ -44,12 +44,13 @@ function lattice_patch(model,repeat,preview,showBonds=true) {
   return {nodes,rods,cuts};
 }
 const layer_fade=level=>level===0?0:1-.57*Math.pow(.64,level-1);
+const axis_colours=['#c62828','#188446','#1f62c9'];
 // A triad denotes the orthonormal site axes, even for a singular moment map.
 function site_vectors(site,selected) {
   const {norm,site_axes,unit}=typeof module!=='undefined'?require('./model.js'):Model;
   const arrows=[];
   if (selected) site_axes(site).forEach((v,i)=>{
-    if (norm(v)) arrows.push({axis:i,v:unit(v),color:['#c62828','#707070','#242424'][i]});
+    if (norm(v)) arrows.push({axis:i,v:unit(v),color:axis_colours[i]});
   });
   if (norm(site.field)) arrows.push({field:true,v:unit(site.field),color:'#272727'});
   return arrows;
@@ -297,7 +298,7 @@ function latticeView(canvas, onPick, onHover) {
       const origin=[51,h-52,0];
       const axes=[[1,0,0],[0,1,0],[0,0,1]].map((v,i)=>({v:project(v),i})).sort((a,b)=>a.v[2]-b.v[2]);
       for (const {v,i} of axes) {
-        const c=['#c62828','#707070','#242424'][i],end=add(origin,mul(v,30));
+        const c=axis_colours[i],end=add(origin,mul(v,30));
         line(origin,end,1.7,c);circle(end[0],end[1],2.5,c);
         let [x,y]=add(origin,mul(v,42));
         if (Math.abs(v[2])>.96) { x+=9; y-=9; }

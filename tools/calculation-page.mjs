@@ -192,6 +192,11 @@ async function exercise(browser,url) {
   await page.click('nav a[href="#model"]');
   await page.click('#examples');
   await page.click('[data-example=kitaev]');
+  await page.click('[data-act="tab:sites"]');
+  await page.click('#ion-trigger');
+  await page.fill('#ion-search','Ir4+');
+  await page.press('#ion-search','Enter');
+  assert.equal(await page.locator('#ion-trigger').getAttribute('value'),'ir4+');
   await page.click('[data-act=calculate]');
   await click('Measurements');
   await click('Add unpolarized neutron scattering');
@@ -203,6 +208,37 @@ async function exercise(browser,url) {
   assert.equal(await scattering.getAttribute('aria-pressed'),'true');
   assert.equal(await results.locator('[data-result=energies] thead th').count(),3);
   assert.ok(await results.getByLabel('Spectral probe').isHidden());
+  const correction=control('form-factor');
+  assert.ok(!await correction.isChecked());
+  const csv_weights=async()=>{
+    const file=page.waitForEvent('download');
+    await control('band-csv').click();
+    const data=await readFile(await (await file).path(),'utf8');
+    return data.trim().split('\n').map(line=>line.split(','));
+  };
+  const [bare,...first]=await csv_weights();
+  assert.equal(bare.at(-1),'weight_unpolarized');
+  await correction.check();
+  const [corrected,...second]=await csv_weights();
+  assert.equal(corrected.at(-1),'weight_unpolarized_ir4+');
+  assert.deepEqual(first.map(r=>r.slice(0,-1)),second.map(r=>r.slice(0,-1)));
+  assert.ok(first.some((r,i)=>Number(r.at(-1))>0&&Number(second[i].at(-1))<Number(r.at(-1))));
+  await correction.uncheck();
+  assert.deepEqual(await csv_weights(),[bare,...first]);
+
+  // Reuse the same calculation with a different display ion.
+  await page.click('nav a[href="#model"]');
+  await page.click('[data-act="tab:sites"]');
+  await page.click('#ion-trigger');
+  await page.fill('#ion-search','Fe3+');
+  await page.press('#ion-search','Enter');
+  await page.click('[data-act=calculate]');
+  await click('Open saved');
+  await results.locator('[data-result=band-caption][data-count="97"]').waitFor();
+  assert.equal(await control('ion').textContent(),'Fe³⁺ form factor');
+  assert.ok(!await correction.isChecked());
+  await correction.check();
+  assert.equal((await csv_weights())[0].at(-1),'weight_unpolarized_fe3+');
   await page.setViewportSize({width:360,height:780});
   await pathButton.click();
   await setPath('Intervals per segment','2');

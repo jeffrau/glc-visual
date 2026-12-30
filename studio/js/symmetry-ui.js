@@ -76,7 +76,8 @@ function constrain(k) {
 function cell(reset) {
   const d=model.cell.dimension,g=info(),s=model.symmetry;
   const title=d===3?'Space group':'Layer group';
-  const groups=S.tables[d].slice(1).map(x=>[x.number,x.number+'   ·   '+plain_crystal(x)]);
+  const picker=btn('pick_group','<span>'+g.number+' · '+crystal_label(g.hm)+'</span>'+icon('down'),
+    'group-trigger','id="group-trigger" popovertarget="group-picker" aria-label="'+title+' '+g.number+' '+esc(plain_crystal(g))+'"');
   const keys=S.fields(d,g),setting=s.setting;
   const {slots,extra}=setting?.orientation||setting?.acute?{slots:{},extra:keys}:S.parameter_slots(d,g);
   const parameter=k=>num('symmetry.params.'+k,s.params[k],'Conventional '+k);
@@ -89,7 +90,7 @@ function cell(reset) {
       return '<input class="num" disabled data-primitive="'+index+'" aria-label="Primitive '+'abc'[i]+
         ' '+'xyz'[j]+', determined by symmetry" value="'+fmt(length_value(x))+'">';
     }).join('')+'</div>').join('');
-  const more=extra.map(k=>field(tex(scalar(k))+('abc'.includes(k)?'':' ('+Units.angle+')'),parameter(k))).join('');
+  const more=extra.map(k=>field(tex(scalar(k)+' ='),parameter(k)+('abc'.includes(k)?'':'<span class="angle-unit">'+Units.angle+'</span>'))).join('');
   const constraints=[g.system];
   if (g.centering!=='P') {
     const name={A:'A-centred',C:'C-centred',I:'Body-centred',F:'Face-centred',R:'Rhombohedral'};
@@ -104,9 +105,9 @@ function cell(reset) {
   const placement=(setting?.acute?' · Conventional '+tex('\\gamma=120^\\circ'):'')+
     (setting?.orientation?' · Lab orientation':'')+
     (setting?.origin?' · Origin '+math_coord(setting.origin,'O'):'');
-  return '<div class="row cell-choice"><span>'+title+'</span>'+choose('groupNumber',groups,g.number,title)+reset+'</div>'+
+  return '<div class="row cell-choice"><span>'+title+'</span>'+picker+reset+'</div>'+
     '<div class="sym-cell" role="group" aria-label="Primitive cell vectors">'+axisLabels()+rows+'</div>'+
-    (more?'<div class="conventional"><span>Conventional</span>'+more+'</div>':'')+
+    (more?'<div class="conventional'+(extra.length>2?' many':'')+(extra.includes('a')?' full':'')+'"><span>Conventional</span>'+more+'</div>':'')+
     '<details class="cell-info" '+($('panel').querySelector('.cell-info[open]:not(#magnetic-cell)')?'open':'')+'>'+
     '<summary><span>'+constraints.join(' · ')+'</span>'+icon('down')+'</summary>'+
     '<p>Hall '+g.hall+(g.setting?' · Setting '+esc(g.setting):'')+placement+'</p></details>'+
@@ -142,11 +143,11 @@ function preview_cell(values) {
 function orbitIndices(i) {
   return model.sites.flatMap((site,j)=>site.orbit===i?[j]:[]);
 }
-function orbits(parameters='') {
+function orbits(parameters='',pane='') {
   const s=model.symmetry;
   const list=s.orbits.map((o,i)=>{
     const ids=orbitIndices(i),w=S.entry(info(),o.letter);
-    const selected=tab==='sites'&&ids.includes(site);
+    const selected=tab==='sites'&&!draft&&ids.includes(site);
     const item=btn('site:'+ids[0],'<b>'+wyLabel(w)+'</b>'+
       '<span class="info">'+tex('('+w[2]+')')+'</span>'+plural(ids.length,'site')+(selected?'':arrow),
       'line-item','aria-pressed="'+selected+'"');
@@ -155,7 +156,7 @@ function orbits(parameters='') {
       tool('deleteOrbit','trash','Remove Wyckoff position and its exchanges')+'</div>'+
       '<p class="hint">Site symmetry '+crystal_label(w[3])+' · '+w[0]+' per conventional cell</p>'+parameters+'</div>';
   }).join('');
-  return block('Wyckoff positions',list||'<p class="hint">Add a position to generate its equivalent sites in the primitive cell.</p>',plus('addSite','Add site'));
+  return block('Wyckoff positions',(list||'<p class="hint">No Wyckoff positions yet.</p>')+(pane||add_row('site')));
 }
 function sites() {
   const g=info(),adding=!!draft;
@@ -178,15 +179,14 @@ function sites() {
     } catch (e) {warning=e.message;}
   } else points=orbitIndices(i).map(k=>model.sites[k]);
   const parameters=fields?'<div class="parameters">'+fields+'</div>':'';
-  const detail=adding?block('New Wyckoff position',
-    selector+'<p class="hint">'+crystal_label(g.hm)+' · Site symmetry '+crystal_label(w[3])+' · '+w[0]+' per conventional cell</p>'+
-    parameters+(warning?'<p class="error">'+esc(warning)+'</p>':'')):orbits(parameters);
+  const detail=adding?selector+'<p class="hint">Site symmetry '+crystal_label(w[3])+' · '+w[0]+' per conventional cell</p>'+parameters:orbits(parameters);
   const list=points?block(model.symmetry.supercells?'Magnetic cell':'Primitive cell','<div class="generated-sites"><div class="column-head"><span>Site</span>'+[...'abc'].map(x=>'<span>'+tex(x)+'</span>').join('')+'</div>'+
     points.map(s=>{
       const row=labelOf(s)+s.position.map(x=>'<span>'+tex(quantity(fmt(x)))+'</span>').join('');
       return adding?'<div class="list">'+row+'</div>':btn('site:'+model.sites.indexOf(s),row,'list','aria-pressed="'+(model.sites[site]===s)+'"');
     }).join('')+'</div>','<span class="muted">'+plural(points.length,'site')+'</span>'):'';
-  return detail+list+(adding?'':siteProperties(site_response(i),doublet_controls(i)));
+  if (adding) return orbits('',new_item('site',detail+list,'commitOrbit',warning,!draft.preview));
+  return detail+list+siteProperties(site_response(i),doublet_controls(i));
 }
 
 const parameter=name=>tex(component(name));
@@ -261,6 +261,10 @@ function matrixPanel(analysis,values,form) {
   const links=S.evaluate(analysis,values).links;
   if (inspected>=links.length) inspected=0;
   const items=links.map((l,i)=>[i,(i+1)+' · '+bond(l)]);
+  const selector=field('Inspect bond',choose('inspected',items,inspected,'Inspect bond'));
+  if (bond_editor.active(values,inspected,local_exchange))
+    return block('Bond tensor',selector+$('bond-template').innerHTML,
+      '<small id="bond-caption">'+(local_exchange?'Local':'Global')+' Cartesian · '+esc(Units.energy)+'</small>');
   let body;
   if (form==='parts') {
     const basis=symbolic?S.imageBasis(analysis,inspected):null;
@@ -268,7 +272,8 @@ function matrixPanel(analysis,values,form) {
       '<span title="'+energy_value(x)+'">'+(basis?formulaEntry(basis,i):tex(quantity(fmt(energy_value(x)))))+'</span>').join('');
     body='<div class="tensor-view" aria-label="Exchange tensor">'+entries+'</div>';
   } else body=tensor_display(Coordinates.exchange(model,analysis,values,local_exchange,form,inspected),form,symbolic,links[inspected]);
-  return block('Bond tensor',field('Inspect bond',choose('inspected',items,inspected,'Inspect bond'))+body,
+  return block('Bond tensor',selector+body+
+    '<div class="matrix-action">'+btn('edit_tensor',icon('edit')+'Edit matrix','small')+'</div>',
     switches('tensorDisplay',[['numeric','Values'],['formula','Formula']],symbolic?'formula':'numeric'));
 }
 const current_analysis=()=>draft?draft.analysis:S.group_analysis(model,group);
@@ -280,15 +285,15 @@ function exchanges() {
   const term=adding?draft:model.symmetry.terms[group];
   let header;
   if (adding) {
-    const base=S.parent(model),copies=model.sites.length/base.sites.length;
-    const opts=draft.options.map(({ref,shell,members},i)=>[i,'Shell '+shell+'  ·  '+bond(ref,base)+'  ·  '+plural(members.length*copies,'bond')]);
+    const base=S.parent(model);
+    const opts=draft.options.map(({ref,shell},i)=>[i,'Shell '+shell+'  ·  '+bond(ref,base)]);
     const option=draft.options[draft.index];
-    header=block('New exchange','<div class="orbit-select">'+choose('draft.index',opts,draft.index,'Bond orbit')+'</div>'+
-      '<div class="row"><span class="hint">Distance '+with_unit(quantity(fmt(length_value(option.distance))),Units.length)+' · '+plural(draft.analysis.members.length,'equivalent bond')+'</span>'+
-        btn('more_shells','More shells','small')+'</div>');
+    header='<div class="orbit-select">'+choose('draft.index',opts,draft.index,'Bond orbit')+'</div>'+
+      '<div class="row"><span class="hint">'+plural(draft.analysis.members.length,'bond')+' · '+with_unit('d = '+quantity(fmt(length_value(option.distance))),Units.length)+'</span>'+
+        btn('more_shells','More shells','small')+'</div>';
   } else {
     if (!model.sites.length) return orbits();
-    header=block('Exchange orbits',groupList(),plus('addGroup','Add exchange'));
+    header=exchange_section();
     if (!term) return header;
   }
   const analysis=current_analysis(),form=form_for(analysis);
@@ -298,29 +303,36 @@ function exchanges() {
     item_fields(Coordinates.exchange(model,analysis,term.values,local_exchange,form).items,'exchange_coord');
   const formats=[['cartesian','Cartesian'],['spherical','Spherical']];
   if (!local_exchange&&!analysis.pseudo) formats.unshift(['parts','Components']);
-  const coefficients=block('Exchange <small>('+Units.energy+')</small>',
-    field('Name',textBox(prefix+'.name',term.name,'Exchange name'))+
-    '<div class="row exchange-frame"><span>'+linkTitle(analysis.ref)+'</span>'+
-      pair_switch('exchange_axes',local_exchange)+'</div>'+
-    '<div class="exchange-format">'+switches('exchange_form',formats,form)+'</div>'+
-    (fields?'<div class="parameters tensor-fields">'+fields+'</div>':'<p class="hint">No allowed coupling.</p>'),
-    adding?'':tool('deleteGroup','trash','Remove exchange orbit'));
-  return header+coefficients+matrixPanel(analysis,term.values,form);
+  const name=field('Name',textBox(prefix+'.name',term.name,'Exchange name'));
+  const frame=pair_switch('exchange_axes',local_exchange);
+  const values='<div class="exchange-format">'+switches('exchange_form',formats,form)+'</div>'+
+    (fields?'<div class="parameters tensor-fields">'+fields+'</div>':'<p class="hint">No allowed coupling.</p>');
+  const coefficients=adding?'<div class="add-coupling"><div class="row">'+name+frame+'</div>'+values+'</div>':
+    block('Exchange <small>('+Units.energy+')</small>',name+
+      '<div class="row exchange-frame"><span>'+linkTitle(analysis.ref)+'</span>'+frame+'</div>'+values,
+      tool('deleteGroup','trash','Remove exchange orbit'));
+  const matrix=matrixPanel(analysis,term.values,form);
+  if(adding) {
+    const error=!draft.name.trim()||model.groups.some(g=>g.name===draft.name)?'Give each exchange a unique name.':'';
+    const inspect='<details class="add-bond"'+(draft.expanded?' open':'')+'><summary>Bond tensor</summary>'+matrix+'</details>';
+    return new_item('exchange',header+coefficients+inspect,'commitGroup',error);
+  }
+  return header+coefficients+matrix;
 }
 function selection(select) {
   if (tab==='sites'&&!draft) select.orbit=model.sites[site]?.orbit;
   if (draft?.preview) select.orbit=model.symmetry.orbits.length;
-  if (tab==='exchanges') {
+  if (tab==='exchanges'||adding_exchange()) {
     const link=draft?select.preview[inspected]:model.groups[group]?.links[inspected];
     if (link) select.inspected=Model.key(link);
     if (link&&local_exchange) select.local_axes=[link.a,link.b];
   }
 }
-function chooseOrbit(i) {
+function chooseOrbit(i,update=true) {
   draft.index=i;
   draft.analysis=S.magnetic_analysis(model,draft.options[i]);
   draft.values=draft.options[i].basis.map((_,j)=>j===0?1:0);
-  resetSelection();render();
+  resetSelection();if(update) render();
 }
 function change(path,value) {
   if (path==='doublet') {
@@ -344,8 +356,6 @@ function change(path,value) {
       orbit.g??=S.moment_basis(m,i).map(b=>b.initial);
       orbit.g[+path.split('.')[1]]=value;
     });
-  } else if (path==='groupNumber') {
-    start(model.cell.dimension,+value);
   } else if (path.startsWith('draft.values.')) {
     const values=[...draft.values];
     values[+path.split('.').pop()]=value;
@@ -358,10 +368,19 @@ function change(path,value) {
   else return false;
   return true;
 }
-const actions=['dim','resetCell','addSite','commitOrbit','cancelOrbit','deleteOrbit','addGroup','commitGroup','deleteGroup','tensorDisplay','exchange_axes','exchange_form','moment_axes'];
+const actions=['dim','resetCell','addSite','commitOrbit','deleteOrbit','addGroup','commitGroup','deleteGroup','tensorDisplay','exchange_axes','exchange_form','moment_axes','pick_group','edit_tensor'];
 function action(act,k) {
   const d=model.cell.dimension;
   switch (act) {
+    case 'pick_group':return group_picker.prepare(d,info().number,n=>start(d,n));
+    case 'edit_tensor': {
+      const term=draft||model.symmetry.terms[group];
+      return bond_editor.open(current_analysis(),inspected,local_exchange,term.values,values=>{
+        symbolic=false;
+        if (draft) {draft.values=values;render();}
+        else edit(m=>m.symmetry.terms[group].values=values);
+      });
+    }
     case 'exchange_axes':local_exchange=k==='local';return render();
     case 'exchange_form':exchange_form=k;return render();
     case 'moment_axes':local_moment=k==='local';return render();
@@ -374,9 +393,9 @@ function action(act,k) {
     case 'resetCell':return edit(m=>{m.symmetry.params=S.defaults(d,info());m.units=1;},true);
     case 'addSite': {
       const w=info().sites.find(w=>free(w).length || !model.symmetry.orbits.some(o=>o.letter===w[1]));
-      tab='sites';draft={mode:'wyckoff',...newOrbit(w[1])};
+      draft={mode:'wyckoff',...newOrbit(w[1])};
       if (info().number===1 && !model.sites.length) draft.xyz=[0,0,0];
-      $('panel').scrollTop=0;render();view.fit();return;
+      return open_addition();
     }
     case 'commitOrbit': {
       const next=clone(model);
@@ -385,7 +404,6 @@ function action(act,k) {
       site=S.parent(model).sites.length;draft=null;
       replace(next);view.fit();return;
     }
-    case 'cancelOrbit':return goTab('sites');
     case 'deleteOrbit': {
       const i=model.sites[site].orbit;
       site=group=0;return edit(m=>S.removeOrbit(m,i),true);
@@ -395,7 +413,7 @@ function action(act,k) {
       const options=S.available(model,shells);
       ensure(options.length,shellError||'No unassigned bond orbit found.');
       draft={mode:'orbit',name:nextName(),options};
-      tab='exchanges';$('panel').scrollTop=0;return chooseOrbit(0);
+      chooseOrbit(0,false);return open_addition();
     }
     case 'commitGroup': {
       const next=clone(model);

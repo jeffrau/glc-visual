@@ -289,7 +289,7 @@ export function createCalculation(api) {
     if (!job) {
       $('calc-run').disabled=!spec;
       for (const el of panel.querySelectorAll('.calc-inspect button')) el.disabled=!spec;
-      if (spec) api.match(spec).then(open=>{
+      if (spec) api.match(spec,studio.ion??'').then(open=>{
         if (token!==generation||!here()||!open) return;
         matched=open;$('calc-reuse').hidden=false;
       }).catch(()=>{}); // A missing local database must not prevent a run.

@@ -54,8 +54,10 @@ export function createHistory({manifest,go,download,error}) {
     if(!record) throw Error('Missing saved result.');
     return {...item,record,data:readResult(record.text,record.sitesText)};
   }
-  async function open(id) {
-    current=await get(id);select(id);go('results');
+  async function open(id,display_ion) {
+    current=await get(id);
+    if (display_ion!==undefined) current.display_ion=display_ion;
+    select(id);go('results');
   }
   async function add(entries,run) {
     const project=makeProject(entries[0].ref.name);
@@ -107,11 +109,11 @@ export function createHistory({manifest,go,download,error}) {
       await add([entry],{...spec,studio,id:uuid(),status:'complete',seconds:reply.seconds,created:Date.now(),
         revision:manifest.glcCommit,version:manifest.glc,solver:manifest.sha256,input:inputKey(spec)});
     },
-    async match(spec) {
+    async match(spec,display_ion) {
       const input=inputKey(spec);
       const hit=(await history()).find(({run})=>run?.status==='complete'&&
         run.revision===manifest.glcCommit&&run.solver===manifest.sha256&&run.input===input);
-      return hit?()=>open(hit.id):null;
+      return hit?()=>open(hit.id,display_ion):null;
     },
     async savePath({key,id,record},path) {
       if (deleted.has(id)) return;

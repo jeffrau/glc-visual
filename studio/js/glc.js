@@ -11,6 +11,7 @@ const spaceOf=(s,m=model)=>s.classicalSpace||m.classicalSpace||'classical_heisen
 const isSpin=S=>Number.isSafeInteger(2*S)&&S>0&&2*S<=2147483646;
 function validateSpinSpaces(m) {
   studioApi.evaluateCouplings(m);
+  ensure(m.ion==null||m.ion===''||typeof m.ion==='string'&&Object.hasOwn(magnetic_ions,m.ion),'Unknown magnetic ion.');
   ensure(m.mu_b===undefined||Number.isFinite(m.mu_b)&&m.mu_b>0,'Use a positive magnetic moment scale.');
   ensure(isSpin(m.spin),'Use a positive integer or half-integer spin.');
   ensure(Model.periodic_axes(m.cell).length,'GLC requires a periodic direction.');
@@ -41,6 +42,10 @@ function spinSection(doublet='') {
         axisLabels()+vector('constraintAxis',s.constraintAxis||[0,0,1],'n');
     }
   }
+  const ion=model.ion||'';
+  body+='<div class="row"><h2>Magnetic ion <small>· All sites</small></h2>'+
+    '<button id="ion-trigger" data-set="ion" popovertarget="ion-picker" value="'+esc(ion)+
+    '" aria-label="Magnetic ion, '+(ion?ion_label(ion):'None')+'">'+(ion?ion_symbol(ion):'None')+icon('down')+'</button></div>';
   return block('Spin','<div class="spin-properties">'+body+'</div>',selector);
 }
 function showReference() {

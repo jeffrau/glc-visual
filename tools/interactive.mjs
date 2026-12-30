@@ -93,7 +93,9 @@ async function exercise(browser,name) {
     await action('addParameter');await action('attach:0');await enter('parameters.0.value','1/3');
     await action('group:0');await action('attach:0');
     assert.ok((await get()).model.groups.every(g=>g.J[0][0]===4/3));
-    await action('tab:lattice');await action('supercell');await action('applySupercell');
+    await action('tab:lattice');await action('supercell');
+    assert.equal(await page.locator('[data-set="draft.repeat.0"]').inputValue(),'1');
+    await enter('draft.repeat.0','2');await action('applySupercell');
     assert.equal((await get()).model.sites.length,4);
     await action('undo');assert.equal((await get()).model.sites.length,2);
     await click('#save');const file=await download('#project');
@@ -101,8 +103,10 @@ async function exercise(browser,name) {
     await load(file);await page.waitForFunction(()=>document.querySelector('#title').textContent.includes('Honeycomb'));
     assert.equal((await get()).model.groups.length,2);
     await click('#examples');await click('[data-example=yb]');
-    await page.locator('[data-set=groupNumber]').waitFor();
-    assert.equal(await page.locator('[data-set=groupNumber] option').count(),230);
+    await page.locator('#group-trigger').waitFor();
+    await action('pick_group');
+    assert.equal(await page.locator('#group-list button').count(),230);
+    await page.keyboard.press('Escape');
     const spatial=await axes();
     await drag();
     assert.notEqual(await axes(),spatial);
@@ -110,7 +114,7 @@ async function exercise(browser,name) {
     await action('constraint:sym');assert.equal((await get()).model.symmetry.number,227);
     const swim={version:3,plan:{kind:'path'},model:(await get()).model};
     await click('#new');await load({name:'spin.json',buffer:Buffer.from(JSON.stringify(swim)),mimeType:'application/json'});
-    await page.locator('[data-set=groupNumber]').waitFor();
+    await page.locator('#group-trigger').waitFor();
     assert.equal((await get()).plan.kind,'high_temperature');
     await load('examples/square.json');await page.waitForFunction(()=>document.querySelector('#title').textContent.includes('Square'));
     await action('calculate');await click('#calc-run');

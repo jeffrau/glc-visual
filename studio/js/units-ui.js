@@ -5,6 +5,7 @@ function input_factor(path) {
   if (/^(parameters\.\d+\.value|groups\.\d+\.formula\.constant\.)/.test(path)) return Units.e;
   if (/^(lo|hi|delta|pinning|mu|mf_tol|(?:b_)?y_(min|max))$/.test(path)||
       /^(groups\.\d+\.J|draft\.J|parts|anisotropy|manual_coord|exchange_coord|symmetry\.terms\.\d+\.values|draft\.values)(\.|$)/.test(path)) return Units.e;
+  if (path.startsWith('draft.coords.')&&tab==='sites'&&coordinateMode==='cartesian') return model.units*Units.l;
   if (/^sites\.\d+\.field\./.test(path)) return Units.b;
   if (/^symmetry\.params\.[αβγ]$/.test(path)) return Units.a;
   if (/^(cell\.vectors\.|symmetry\.params\.[abc]$)/.test(path)||

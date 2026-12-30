@@ -56,6 +56,7 @@ export function dispersion({$,chart,entry,api,top,bottom,notice}) {
     '<div class="switch"><button data-result="lines">Dispersion</button>'+
     '<button data-result="structure">Dynamical structure factor</button></div>'+
     '<label>Probe <select data-result="channel" aria-label="Spectral probe"></select></label>'+
+    '<label hidden><input data-result="form-factor" type="checkbox"> <span data-result="ion"></span></label>'+
     '<span data-result="weight-key" class="hint"></span></div>');
   bottom.innerHTML='<section class="r-box r-excitations"><div class="row">'+
     '<h2>Excitations</h2><div class="r-momentum"><button class="small" aria-label="Previous momentum">←</button>'+
@@ -74,6 +75,15 @@ export function dispersion({$,chart,entry,api,top,bottom,notice}) {
   $('structure').onclick=()=>showMode(true);
   channel.onchange=()=>showMode(true);
   const model=run?.studio?.model??{cell:{dimension:data.input.model?.dimension??3}};
+  const ion=entry.display_ion??model.ion;
+  const correction=$('form-factor');
+  const has_ion=!!ion&&Object.hasOwn(magnetic_ions,ion);
+  if (has_ion) $('ion').textContent=ion_label(ion)+' form factor';
+  const corrected=()=>has_ion&&correction.checked;
+  correction.onchange=()=>{
+    try {project_neutrons();} catch (error) {correction.checked=false;notice(error);return;}
+    draw(view.x,null,view.y);
+  };
   const stored=run?.measurements?.find(m=>m.kind==='excitations')?.momenta??saved.map(s=>s.q);
   const canEdit=!!data.hopping?.length;
   const custom=entry.project.settings?.paths?.[record.id];
@@ -116,7 +126,7 @@ export function dispersion({$,chart,entry,api,top,bottom,notice}) {
   const formats=['SVG','PDF','PNG','TIFF'];
   const vertical=vertical_range($,limits=>draw(view.x,null,limits));
   function enable(on) {
-    for (const ctrl of ['reset','band-csv','edit-path','structure','lines','channel','save-weights',...formats.map(k=>'save-'+k)]) $(ctrl).disabled=!on;
+    for (const ctrl of ['reset','form-factor','band-csv','edit-path','structure','lines','channel','save-weights',...formats.map(k=>'save-'+k)]) $(ctrl).disabled=!on;
     if (!on) prev.disabled=next.disabled=true;
   }
   function pick(i) {
@@ -167,13 +177,14 @@ export function dispersion({$,chart,entry,api,top,bottom,notice}) {
     $('structure').textContent=single?neutronLabel:'Dynamical structure factor';
     channel.closest('label').hidden=!weighted||single;
     key.hidden=!weighted;
+    correction.closest('label').hidden=!weighted||!projected()||!has_ion;
     $('save-weights').hidden=projected()?!neutron.coefficients:
       !visible.length||bands.some(p=>visible.some(k=>!p.probes[k].total_weight_series?.coefficients?.length));
     const symbol=projected()?neutronTex:weighted?'S_{'+operatorTex(names[+channel.value])+'}(\\mathbf q,\\omega)':'';
     if (weighted) {
       lines=projected()?neutron.lines:bands.map(p=>spectralLines(p,+channel.value));
       intensity=intensityData(lines,distances);
-      key.replaceChildren(tex(symbol),projected()?' · Unit magnetic form factor':'',
+      key.replaceChildren(tex(symbol),projected()&&!corrected()?' · Unit magnetic form factor':'',
         intensity.max>0?' · Point area ∝ weight · max '+decimal(intensity.max):
         intensity.weights.every(w=>w==null)?' · Undefined at Q = 0':' · Zero weight on this path');
     }
@@ -208,7 +219,10 @@ export function dispersion({$,chart,entry,api,top,bottom,notice}) {
   }
   function convert_bands() {
     bands=factor===1?source_bands:source_bands.map(p=>({...p,energies:p.energies.map(v=>v*factor)}));
-    neutron=neutronSpectrum(bands,data.input.dynamics?.probes,cartesianQs);
+    project_neutrons();
+  }
+  function project_neutrons() {
+    neutron=neutronSpectrum(bands,data.input.dynamics?.probes,cartesianQs,corrected()?magnetic_ions[ion]:null);
   }
   function refresh_units() {
     const ratio=Units.e/factor;
@@ -274,10 +288,11 @@ export function dispersion({$,chart,entry,api,top,bottom,notice}) {
   function csv(name,header,rows) {
     api.download(name+'.csv',new Blob([[header,...rows].map(row=>row.join(',')).join('\n')+'\n'],{type:'text/csv'}));
   }
+  const neutron_column=()=>corrected()?'weight_unpolarized_'+ion:'weight_unpolarized';
   $('save-weights').onclick=()=>{
     const header=['h','k','l','order'];
     if (projected()) {
-      csv('neutron-coefficients',[...header,'weight_unpolarized'],
+      csv('neutron-coefficients',[...header,neutron_column()],
         neutron.coefficients.flatMap((c,i)=>c.map((w,n)=>[...positions[i],n,w])));
     } else {
       csv('weight-coefficients',[...header,...visible.map(k=>'weight_'+(k+1)+'_'+csvName(bands[0].probes[k].name))],
@@ -288,7 +303,7 @@ export function dispersion({$,chart,entry,api,top,bottom,notice}) {
   $('band-csv').onclick=()=>{
     const header=['h','k','l','lambda','order','branch',energyUnit&&energyUnit!=='meV'?'energy_'+Units.eCSV:'energy'];
     if (weighted&&projected()) {
-      csv('neutron',[...header,'weight_unpolarized'],lines.flatMap((sample,i)=>sample.map(l=>
+      csv('neutron',[...header,neutron_column()],lines.flatMap((sample,i)=>sample.map(l=>
         [...positions[i],activeCoupling,activeOrder,l.bands.map(k=>k+1).join('+'),l.energy,l.weight])));
     } else {
       csv('dispersion',[...header,...visible.map(k=>'weight_'+csvName(bands[0].probes[k].name))],
