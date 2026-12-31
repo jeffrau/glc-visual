@@ -7,8 +7,8 @@
   <meta name="description" content="Build magnetic lattices, run linked-cluster expansions and explore series and spectra in your browser.">
   <link rel="icon" href="studio/mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="studio/fonts/math.css">
-  <link rel="stylesheet" href="studio/style.css">
-  <link rel="stylesheet" href="studio/glc.css">
+  <link rel="stylesheet" href="studio/style.css?v=3">
+  <link rel="stylesheet" href="studio/glc.css?v=3">
   <link rel="stylesheet" href="calculation.css">
   <link rel="stylesheet" href="results.css">
   <link rel="stylesheet" href="plot-export.css">
@@ -17,7 +17,7 @@
   <script defer src="studio/js/katex.min.js"></script>
   <script defer src="studio/js/plot-tex.js"></script>
   <script defer src="studio/js/units.js"></script>
-  <script defer src="studio/js/notation.js"></script>
+  <script defer src="studio/js/notation.js?v=3"></script>
   <script defer src="studio/js/supercell.js"></script>
   <script defer src="studio/crystal-symmetry.js"></script>
   <script defer src="studio/js/symmetry.js"></script>
@@ -28,10 +28,10 @@
   <script defer src="studio/js/sublattices.js"></script>
   <script defer src="studio/js/viewer.js"></script>
   <script defer src="studio/js/placement.js"></script>
-  <script defer src="studio/js/examples.js"></script>
-  <script defer src="studio/js/sheet.js"></script>
+  <script defer src="studio/js/examples.js?v=3"></script>
+  <script defer src="studio/js/sheet.js?v=3"></script>
   <script defer src="studio/js/inline-add.js"></script>
-  <script defer src="studio/js/app.js"></script>
+  <script defer src="studio/js/app.js?v=3"></script>
   <script defer src="studio/js/symmetry-ui.js"></script>
   <script defer src="studio/js/group-picker.js"></script>
   <script defer src="studio/js/bond-editor.js"></script>
@@ -42,8 +42,8 @@
   <script defer src="studio/js/zone.js"></script>
   <script defer src="studio/js/units-ui.js"></script>
   <script defer src="studio/js/couplings.js"></script>
-  <script defer src="studio/js/glc.js?v=2"></script>
-  <script type="module" src="src/main.js"></script>
+  <script defer src="studio/js/glc.js?v=3"></script>
+  <script type="module" src="src/main.js?v=3"></script>
 </head>
 <body data-workspace="model">
   <header>
@@ -191,12 +191,23 @@
         <button class="icon" aria-label="Close" data-close><span data-icon="close"></span></button></div>
     </div>
     <div class="tabs library-tabs">
-      <button id="models-tab" aria-controls="models" aria-pressed="true">Spin models</button>
-      <button id="lattices-tab" aria-controls="templates" aria-pressed="false">Starting lattices</button>
+      <button id="calculations-tab" aria-controls="calculations" aria-pressed="true">Calculations</button>
+      <button id="models-tab" aria-controls="models" aria-pressed="false">Originals</button>
+      <button id="lattices-tab" aria-controls="templates" aria-pressed="false">Lattices</button>
     </div>
-    <div id="models">
-      <div id="example-list"></div>
-      <details id="sources"><summary>Parameters and references</summary></details>
+    <div id="calculation-filter" class="switch" role="group" aria-label="Expansion">
+      <button data-filter="all" aria-pressed="true">All</button>
+      <button data-filter="ising" aria-pressed="false">Ising</button>
+      <button data-filter="high_field" aria-pressed="false">High field</button>
+      <button data-filter="high_temperature" aria-pressed="false">Thermal</button>
+    </div>
+    <div id="calculations">
+      <div id="calculation-list" class="example-list"></div>
+      <details id="calculation-sources" class="example-sources"><summary>About these calculations and model references</summary></details>
+    </div>
+    <div id="models" hidden>
+      <div id="example-list" class="example-list"></div>
+      <details id="sources" class="example-sources"><summary>Parameters and references</summary></details>
     </div>
     <div id="templates" hidden></div>
   </dialog>

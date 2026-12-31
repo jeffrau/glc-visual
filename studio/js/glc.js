@@ -10,6 +10,8 @@ const spaces=[['classical_heisenberg','Heisenberg'],['classical_planar','Planar'
 const spaceOf=(s,m=model)=>s.classicalSpace||m.classicalSpace||'classical_heisenberg';
 const isSpin=S=>Number.isSafeInteger(2*S)&&S>0&&2*S<=2147483646;
 function validateSpinSpaces(m) {
+  ensure(!m.spiral,'GLC needs an explicit magnetic cell. Remove the Swim spiral and use Supercell → Ordering vector for a commensurate state.');
+  ensure(!m.dipolar?.enabled,'GLC cannot represent Ewald dipolar interactions. Disable them in Swim before importing.');
   studioApi.evaluateCouplings(m);
   ensure(m.ion==null||m.ion===''||typeof m.ion==='string'&&Object.hasOwn(magnetic_ions,m.ion),'Unknown magnetic ion.');
   ensure(m.mu_b===undefined||Number.isFinite(m.mu_b)&&m.mu_b>0,'Use a positive magnetic moment scale.');
@@ -121,7 +123,7 @@ function glcInput(path,value,values) {
 }
 
 function drawModel(m,selection,reset) {
-  const spins=hasDirections();
+  const spins=hasDirections()||!!draft?.inspectable;
   for (const name of ['spins','sublattices','origin']) {
     const check=document.querySelector('[data-layer="'+name+'"]');
     check.closest('label').hidden=!spins;

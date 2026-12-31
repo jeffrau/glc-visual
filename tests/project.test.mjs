@@ -90,8 +90,10 @@ test('partial sums, ratios at zeros and ticks', () => {
 test('all workspace additions use defined Studio variables', async () => {
   const base=await read('studio/style.css');
   const html=await read('index.html');
+  const sheets=Array.from(html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g),m=>m[1].split('?')[0]);
+  assert.ok(sheets.includes('studio/style.css'));
   for (const file of ['studio/glc.css','calculation.css','results.css']) {
-    assert.ok(html.includes('href="'+file+'"'));
+    assert.ok(sheets.includes(file),file);
     const css=await read(file);
     for (const [,name] of css.matchAll(/var\((--[\w-]+)/g)) {
       assert.ok((base+css).includes(name+':'),name);

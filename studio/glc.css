@@ -1,11 +1,9 @@
 /* GLC additions to the Studio layout. */
 .spin-properties {display:grid;gap:10px}
 #order-tools:not([hidden]) {display:grid;gap:8px;padding-block:10px;border-top:1px solid var(--line)}
-#example-list svg {width:29%;height:auto;flex:none;border:1px solid var(--line);border-radius:3px}
 #status-message {position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:95;
   font-size:14px;color:white;background:#8a3027;box-shadow:0 2px 12px #0002;
   padding:12px 16px;max-width:90vw;border-radius:6px;overflow-wrap:anywhere}
-@media(max-width:660px) {#example-list svg {max-width:120px}}
 .parameter-row {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto auto;gap:6px;align-items:center}
 .parameter-row input {width:100%;min-width:0}
 .tensor-view.matrix>span {text-align:center;padding:4px 0}
@@ -18,3 +16,8 @@
 .reference-direction [data-act=editDirection]>span:first-child {max-width:8em;overflow:hidden;text-overflow:ellipsis;flex:none}
 #panel .tensor-fields .field>input.num {flex:auto;min-width:0;width:0}
 #panel .tensor-fields .field>input.num:not(:focus) {font-size:14px}
+.spin-plane {margin-top:14px}
+.spin-inspector {display:grid;gap:6px;margin-top:12px;padding-top:8px;border-top:1px solid var(--line);font-size:14px}
+.spin-inspector .row {flex-wrap:wrap;gap:6px;overflow-wrap:anywhere}
+.spin-inspector .inline {font-variant-numeric:tabular-nums}
+.spin-inspector .hint {margin:0}

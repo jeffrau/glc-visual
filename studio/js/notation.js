@@ -56,6 +56,12 @@ function math_title(name,source) {
     const plain=group&&plain_crystal(group);
     if (group&&name===plain+' model') return crystal_label(group.hm)+' model';
   }
+  if (typeof studioApi!=='undefined'&&studioApi?.calculations?.some(c=>c.name===name)) {
+    const [title,detail]=name.split(' · ');
+    if (detail) return math_title(title)+' · '+example_text(detail
+      .replace('S = ½ and 1','$S=1/2$ and $1$').replace('120°','$120^\\circ$')
+      .replace('[111]','$[111]$').replace('[001]','$[001]$'));
+  }
   const example=Examples.entries.find(e=>name===e.name+' · '+e.subtitle);
   if (example) return math_title(example.name)+' · '+math_title(example.subtitle);
   if (!Examples.entries.some(e=>e.name===name||e.subtitle===name)) return esc(name);

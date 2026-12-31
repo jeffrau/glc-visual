@@ -4,7 +4,7 @@ const {add,sub,mul,norm,unit,dot,clone,ensure,format:fmt,readNumber,cartesian,fr
 const icons={
  history:'M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2',
  grip:'M9 5h.1M15 5h.1M9 12h.1M15 12h.1M9 19h.1M15 19h.1',
- up:'M6 15l6-6 6 6',down:'M6 9l6 6 6-6', right:'M9 5l7 7-7 7', arrow:'M4 12h16m-7-7 7 7-7 7',
+ up:'M6 15l6-6 6 6',down:'M6 9l6 6 6-6', left:'M15 5l-7 7 7 7', right:'M9 5l7 7-7 7', arrow:'M4 12h16m-7-7 7 7-7 7',
  plus:'M5 12h14M12 5v14',close:'M6 6l12 12M6 18 18 6',
  minus:'M5 12h14', folder:'M3 19V5h7l2 3h9v3M3 19l3-8h16l-3 8H3Z',
  save:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
@@ -421,17 +421,48 @@ function supercellRows(d,rows,frame) {
   }).join('');
   return '<div class="supercell-grid'+(waves?' waves':'')+'" style="--dim:'+d+'">'+axisLabels(cols)+fields+'</div>';
 }
+// In GLC the plane seeds an explicit, commensurate magnetic cell. It is
+// never a constraint on later site edits or a rotating-frame Hamiltonian.
+const spin_planes={XY:[0,0,1],YZ:[1,0,0],ZX:[0,1,0]};
+function plane_controls() {
+  const custom=draft.plane==='custom';
+  const normal=custom?'Signed normal':'Normal '+tex('+'+'xyz'[draft.axis.indexOf(1)]);
+  const choices=[['XY','XY'],['YZ','YZ'],['ZX','ZX'],['custom','Custom']];
+  return '<div class="row spin-plane"><b>Spin plane</b><span class="muted">'+normal+'</span></div>'+
+    switches('spin_plane',choices,draft.plane)+(custom?axisLabels()+vector('draft.axis',draft.axis,'u'):'')+
+    '<p class="hint">Right-hand rotation by '+tex('2\\pi\\,\\mathbf{k}\\cdot\\mathbf{T}')+
+    ' about the Cartesian normal. The component along it stays fixed.</p>';
+}
+function spin_inspector(shape,base) {
+  const sites=draft.preview.sites;
+  const count=base.sites.length;
+  draft.inspected=Math.min(draft.inspected??count,sites.length-1);
+  const index=draft.inspected,copy=Math.floor(index/count),s=sites[index];
+  const angle=shape.phases[copy][0]*360;
+  const normal=unit(draft.axis);
+  const parallel=display_sites(base).every(site=>Math.abs(dot(unit(site.order),normal))>1-1e-12);
+  return '<div class="spin-inspector"><div class="row"><b>Spin preview</b><div class="inline">'+
+    tool('inspect_spin:-1','left','Previous spin')+'<span>'+(index+1)+' / '+sites.length+'</span>'+
+    tool('inspect_spin:1','right','Next spin')+'</div></div>'+
+    '<div class="row"><span>'+esc(s.name)+'</span>'+math_coord(shape.reps[copy],'T')+
+    tex('\\phi = '+angle_label(angle))+'</div>'+
+    '<div class="row"><span>Cartesian</span>'+math_coord(unit(display_sites(draft.preview)[index].order).map(rounded_decimal),'n')+'</div>'+
+    (parallel?'<p class="hint">All spins are parallel to the normal. Choose another plane to see a rotation.</p>':'')+
+    (!hasDirections()?'<p class="hint">These directions are stored in the model. The current calculation does not use them.</p>':'')+'</div>';
+}
 function open_supercell(editing) {
   const previous=editing?Supercell.previous(model):null;
   const step=previous?.step;
   const matrix=clone(previous?.rows||[[2,0,0],[0,1,0],[0,0,1]]);
   const diagonal=Supercell.diagonal(matrix);
+  const axis=clone(step?.axis||spin_planes.ZX);
+  const plane=Object.keys(spin_planes).find(key=>axis.every((v,i)=>v===spin_planes[key][i]))??'custom';
   const method=step?.q?'vector':diagonal&&step?.method!=='matrix'?'repeat':'matrix';
   tab='lattice';
   draft={mode:'supercell',method,previous,matrix,
     repeat:!previous?[1,1,1]:diagonal?matrix.map((row,i)=>row[i]):[2,1,1],
     vector:clone(step?.q?.[0]||[.5,0,0]),extra:clone(step?.q?.slice(1)||[]),
-    axis:clone(step?.axis||[0,1,0]),wave_basis:step?.basis||(step?.q&&model.symmetry?'conventional':'primitive'),
+    axis,plane,wave_basis:step?.basis||(step?.q&&model.symmetry?'conventional':'primitive'),
     open:model.cell.open?.slice()||Array(model.cell.dimension).fill(false)};
   $('panel').scrollTop=0;render();view.fit();
 }
@@ -464,6 +495,7 @@ function supercellPanel() {
     frame.current+' '+math_coord(values[0].slice(0,d),'k')+' r.l.u.';
   let description='',preview='';
   draft.preview=null;
+  draft.inspectable=false;
   try {
     const shape=Supercell.geometry(base,draft.method,values);
     const n=shape.reps.length,seed=single?draft.axis:null,identity=Supercell.identity_step(shape.rows);
@@ -486,9 +518,11 @@ function supercellPanel() {
       draft.preview.name=Model.lattices[id][0]+' supercell';
       Supercell.step_of(draft.preview).rename={from:base.name,to:draft.preview.name};
     }
-    if (single&&!keep&&!identity) description=n===2?
-      '<p class="hint">Reverse the spins in the translated cell.</p>':
-      '<p class="hint">Rotate spins by '+tex('2\\pi\\,\\mathbf{k}\\cdot\\mathbf{T}')+' about the Cartesian axis below.</p>'+axisLabels()+vector('draft.axis',draft.axis,'u');
+    if (single&&!keep&&!identity) {
+      draft.inspectable=n>2;
+      description=draft.inspectable?plane_controls()+spin_inspector(shape,base):
+        '<p class="hint">Reverse the spins in the translated cell.</p>';
+    }
     if (same&&single) description=field('Spin directions',switches('reseed',
       [['keep','Keep'],['seed','Regenerate']],keep?'keep':'seed'))+description;
     if (previous&&!keep&&!identity) {
@@ -510,7 +544,8 @@ function supercellPanel() {
       (model.symmetry&&!identity?'<p class="hint">Copies share the parent Wyckoff positions and exchange coefficients. Each spin direction is editable.</p>':''));
   } catch (err) {
     draft.preview=null;
-    if (single && !norm(draft.axis)) description=axisLabels()+vector('draft.axis',draft.axis,'u');
+    draft.inspectable=false;
+    if (single && !norm(draft.axis)) description=plane_controls();
     preview='<p class="error">'+esc(err.message)+'</p>';
   }
   return block(previous?'Edit supercell':Supercell.step_of(model)?'Add supercell step':'Magnetic supercell',method+(waves?momentum_switch('wave_basis',base,frame):'')+
@@ -648,10 +683,11 @@ function showModel(reset=false) {
     delete select.site; delete select.orbit; delete select.preview;
     delete select.inspected; delete select.local_axes;
   }
+  if (draft?.inspectable) {delete select.orbit;select.site=draft.inspected;}
   const preview_cell=draft?.mode==='supercell'&&draft.preview;
   const picking=draft?.mode==='link'&&(!adding_item()||first);
   hint.hidden=!(preview_cell||picking);
-  if (!hint.hidden) hint.textContent=preview_cell?'Magnetic supercell · preview':
+  if (!hint.hidden) hint.textContent=draft?.inspectable?'Select a site to inspect its spin':preview_cell?'Magnetic supercell · preview':
     first?'Pick the second site':'Pick two sites or enter the cell offset';
   drawModel(displayed,select,reset);
   $('repeat').value=view.options.repeat;
@@ -729,6 +765,10 @@ function nextName() {
 function pick(hit) {
   if (workspace!=='model') return;
 
+  if (draft?.inspectable&&hit?.n) {
+    draft.inspected=hit.n.i;
+    return render();
+  }
   if (draft?.mode==='orbit' && hit?.rod) {
     const members=draft.analysis.members;
     return SymmetryUI.inspect(members.findIndex(m=>Model.key(m.link)===Model.key(hit.rod.link)));
@@ -900,6 +940,17 @@ function handleAction(action) {
     case 'supercell':return open_supercell(false);
     case 'editSupercell':return open_supercell(true);
     case 'removeSupercell':return finish_supercell(draft.previous.parent,Model.identity);
+    case 'spin_plane':
+      pending.delete('draft.axis');
+      if (draft.plane==='custom') draft.custom_axis=draft.axis.slice();
+      draft.axis=(spin_planes[k]||draft.custom_axis||draft.axis).slice();
+      draft.plane=k;
+      return render();
+    case 'inspect_spin': {
+      const n=draft.preview.sites.length;
+      draft.inspected=(draft.inspected+i+n)%n;
+      return render();
+    }
     case 'reseed':draft.reseed=k==='seed';render();view.fit();return;
     case 'cellMethod':draft.method=k;render();view.fit();return;
     case 'wave_basis':
@@ -1305,43 +1356,75 @@ function thumbnail(id,m) {
   return '<svg viewBox="0 0 120 62" aria-hidden="true">'+lines.map(([p,q])=>`<path d="M${pos(p,0)} ${pos(p,1)}L${pos(q,0)} ${pos(q,1)}" stroke="#a2a2a2" stroke-width="1.6"/>`).join('')+
     points.map(p=>`<circle cx="${pos(p,0)}" cy="${pos(p,1)}" r="3.3" fill="#202020"/>`).join('')+'</svg>';
 }
-function library_tab(lattices) {
-  $('models-tab').setAttribute('aria-pressed',String(!lattices));
-  $('lattices-tab').setAttribute('aria-pressed',String(lattices));
-  $('models').hidden=lattices;$('templates').hidden=!lattices;
-  $('library').scrollTop=0;
+function original_models() {
+  if ($('example-list').childElementCount) return;
+  $('example-list').innerHTML=Examples.entries.map(e=>{
+    const m=Examples.project(e.id).model;
+    return '<button data-example="'+e.id+'">'+thumbnail(e.id,m)+
+      '<span><b>'+math_title(e.name)+'</b><span class="example-meta">'+
+      (e.classical?'Classical':tex('S = '+quantity(fmt(e.spin))))+' · '+esc(e.mode)+' · Order '+e.degree+'</span>'+
+      '<span class="example-cue">'+esc(e.description)+'</span></span></button>';
+  }).join('');
+  $('sources').insertAdjacentHTML('beforeend','<p>Exchange and field energies are stored in meV. Spin-only examples use '+tex('g=2')+'.</p>'+
+    Examples.entries.map(e=>'<p><b>'+math_title(e.name)+'</b> · '+example_text(e.notes)+
+    (e.reference?' <a href="'+e.url+'" target="_blank" rel="noopener noreferrer">'+esc(e.reference)+'</a>':'')+'</p>').join(''));
 }
-$('models-tab').onclick=()=>library_tab(false);
-$('lattices-tab').onclick=()=>library_tab(true);
-$('examples').onclick=()=>{
-  if (!$('example-list').childElementCount) {
-    $('templates').innerHTML=Object.keys(Model.lattices).map(id=>{
-      const m=Examples.lattice(id);
-      return '<button data-model="'+id+'">'+thumbnail(id,m)+esc(m.name)+'</button>';
+function calculation_cards() {
+  if ($('calculation-list').childElementCount) return;
+  const {calculations,methods}=studioApi;
+  $('calculation-list').innerHTML=calculations.map(({id,title,kind,order,cue})=>
+    '<button data-calculation="'+id+'" data-kind="'+kind+'">'+
+      '<img src="studio/previews/'+id+'.svg" alt="" width="120" height="68">'+
+      '<span><b>'+example_text(title)+'</b><span class="example-meta">'+methods[kind]+' · Order '+order+'</span>'+
+      '<span class="example-cue">'+example_text(cue)+'</span></span></button>').join('');
+  const sources=Examples.entries.filter(e=>e.reference&&calculations.some(c=>c.source===e.id));
+  $('calculation-sources').insertAdjacentHTML('beforeend',
+    '<p>Previews show finite-order series or one-particle spectra. Check convergence before interpreting gaps or low-temperature behaviour.</p>'+
+    sources.map(e=>'<p><b>'+math_title(e.name)+'</b> · <a href="'+e.url+'" target="_blank" rel="noopener noreferrer">'+esc(e.reference)+'</a></p>').join(''));
+}
+function filter_calculations(kind) {
+  for(const button of $('calculation-filter').children)
+    button.setAttribute('aria-pressed',String(button.dataset.filter===kind));
+  for(const card of $('calculation-list').children)
+    card.hidden=kind!=='all'&&card.dataset.kind!==kind;
+  $('calculations').scrollTop=0;
+}
+function library_tab(tab) {
+  const id=tab.getAttribute('aria-controls');
+  if(id==='calculations') calculation_cards();
+  if(id==='models') original_models();
+  if(id==='templates'&&!$('templates').childElementCount)
+    $('templates').innerHTML=Object.keys(Model.lattices).map(key=>{
+      const m=Examples.lattice(key);
+      return '<button data-model="'+key+'">'+thumbnail(key,m)+esc(m.name)+'</button>';
     }).join('');
-    $('example-list').innerHTML=Examples.entries.map(e=>{
-      const m=Examples.project(e.id).model;
-      return '<button data-example="'+e.id+'">'+thumbnail(e.id,m)+
-        '<span><b>'+math_title(e.name)+'</b><span class="example-meta">'+
-        (e.classical?'Classical':tex('S = '+quantity(fmt(e.spin))))+' · '+esc(e.mode)+'</span>'+
-        '<span class="example-cue">'+esc(e.description)+'</span></span></button>';
-    }).join('');
-    $('sources').insertAdjacentHTML('beforeend', '<p>Exchange and field energies are stored in meV. Spin-only examples use '+tex('g=2')+'.</p>'+
-      Examples.entries.map(e=>'<p><b>'+math_title(e.name)+'</b> · '+example_text(e.notes)+
-      (e.reference?' <a href="'+e.url+'" target="_blank" rel="noopener noreferrer">'+esc(e.reference)+'</a>':'')+'</p>').join(''));
+  for(const button of $('library').querySelectorAll('.library-tabs button')) {
+    button.setAttribute('aria-pressed',String(button===tab));
+    $(button.getAttribute('aria-controls')).hidden=button!==tab;
   }
-  $('sources').open=false;
-  library_tab(false);
+  $('calculation-filter').hidden=id!=='calculations';
+}
+for(const tab of $('library').querySelectorAll('.library-tabs button')) tab.onclick=()=>library_tab(tab);
+$('calculation-filter').onclick=e=>{
+  const button=e.target.closest('[data-filter]');
+  if(button) filter_calculations(button.dataset.filter);
+};
+$('examples').onclick=()=>{
+  $('sources').open=$('calculation-sources').open=false;
+  library_tab($('calculations-tab'));
   $('library').showModal();
+  filter_calculations('all');
 };
-$('example-list').onclick=e=>{
-  const el=e.target.closest('[data-example]');
+function load_example(e) {
+  const el=e.target.closest('[data-example],[data-calculation]');
   if (!el || !canLeaveDraft()) return;
-  const project=Examples.project(el.dataset.example);
+  const project=el.dataset.calculation?studioApi.example_project(el.dataset.calculation,Examples,Model):
+    Examples.project(el.dataset.example);
   $('library').close();
-  SymmetryUI.resetSelection();
+  SymmetryUI.reset_controls();
   replace(project.model,true,project.plan);$('panel').scrollTop=0;
-};
+}
+$('calculation-list').onclick=$('example-list').onclick=load_example;
 function starterId() {
   if (model.symmetry) return;
   const id=Object.keys(Model.lattices).find(key=>model.name.startsWith(Model.lattices[key][0]+' '));

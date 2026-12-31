@@ -365,7 +365,9 @@ function viewer(api,entry,host,letter,history,choose,onChange,onMove) {
   const scale=data.input.expansion?.kind==='high_temperature'?thermal_scale(data):1;
   const hiddenWeight=key=>bands&&data.dynamics&&/^one_particle_weight_q\d+_probe\d+/.test(key);
   const last=project.figures.findLast(f=>f.result===record.id && !hiddenWeight(f.series) && Object.hasOwn(data.series,f.series))?.series;
-  let active, selected=last || (bands?'@dispersion':defaultSeries(data));
+  const preferred=entry.run?.studio?.plan?.initial_series;
+  const first=preferred&&Object.hasOwn(data.series,preferred)?preferred:defaultSeries(data);
+  let active, selected=last || (bands?'@dispersion':first);
   const notice=e=>api.error(e.message||String(e));
   function show(name) {
     active?.destroy();

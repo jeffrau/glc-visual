@@ -6,6 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import Model from '../studio/js/model.js';
 import Examples from '../studio/js/examples.js';
+import {calculations,example_project} from '../src/studio/examples.js';
 import {expandModel} from '../src/studio/model.js';
 import {defaultPlan,specification} from '../src/studio/plan.js';
 import {runScript} from '../src/compute/scripts.js';
@@ -41,6 +42,10 @@ for (const {id} of Examples.entries) {
     cases.set('neutron',specification(expandModel(model,Model),model,p));
   }
   cases.set('studio-'+id,specification(expandModel(model,Model),model,{...defaultPlan(),...plan}));
+}
+for (const {id} of calculations) {
+  const {model,plan}=example_project(id,Examples,Model);
+  cases.set('calculation-'+id,specification(expandModel(model,Model),model,plan));
 }
 let count=0,largest=0;
 try {

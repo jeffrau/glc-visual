@@ -1,5 +1,6 @@
 import {createCalculation,defaultPlan,planFromRun,specification,validatePlan} from './studio/calculation.js';
-import {createResults} from './studio/results.js';
+import {calculations,example_project,methods} from './studio/examples.js';
+import {createResults} from './studio/results.js?v=3';
 import {createHistory} from './studio/history.js';
 import {expandModel,importModel,remapLegacyProbes,evaluateCouplings,bondId} from './studio/model.js';
 import {loadSchemas} from './core/schema.js';
@@ -39,13 +40,13 @@ async function start() {
     if(d.format==='glc-visual'&&d.version===1) return api.restore(d);
     if(d.schema===1&&d.modelSnapshot) return api.restore(draftFromRun(d));
     if(d.schema===1&&d.sites&&d.bonds) return api.restore({model:importModel(d),plan:defaultPlan()});
-    if(!d.format&&[1,2,3].includes(d.version)&&d.model?.sites&&d.model?.groups) {
+    if(!d.format&&([1,2,3].includes(d.version)||d.version===4&&d.model?.spiral)&&d.model?.sites&&d.model?.groups) {
       const model={...d.model,spin:d.model.spin??d.plan?.spin??.5};
       return api.restore({model,plan:defaultPlan(),displayUnits:d.displayUnits});
     }
     return api.importResults(files);
   }
-  globalThis.startStudio({manifest,defaultPlan,validatePlan,importModel,evaluateCouplings,bondId,exportDraft,openFiles,
+  globalThis.startStudio({manifest,calculations,example_project,methods,defaultPlan,validatePlan,importModel,evaluateCouplings,bondId,exportDraft,openFiles,
     connect(runtime) {
       api={...runtime,...createHistory({...runtime,manifest}),manifest,read,
         model:()=>expandModel(runtime.studioModel()),

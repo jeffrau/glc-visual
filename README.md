@@ -14,7 +14,11 @@ Keep `.nojekyll` with the site and serve `.mjs` as JavaScript and `.wasm` as `ap
 
 ## Model
 
-The first draft is a honeycomb antiferromagnet. **New** starts a blank unit cell. **Examples** offers 12 starting lattices and 16 models with editable calculation plans. **Open** also reads a Swim Studio model, retaining crystal constraints, exchange tensors, fields and directions. Its spin-wave plan is replaced by a thermal GLC plan.
+The first draft is a honeycomb antiferromagnet. **New** starts a blank unit cell. **Examples → Calculations** offers [14 editable examples](docs/EXAMPLES.md). Filter by Ising, high field or thermal expansion. Start with **Square Néel state** for a dispersion and staggered response, **Kitaev in a [111] field** for neutron intensities or **Kagome correlations** for equal-time correlations. Select **Plan calculation → Run** to calculate the result.
+
+**Originals** keeps all 16 earlier models and plans. **Lattices** offers 12 starting cells. The calculation thumbnails come from the pinned WebAssembly solver. Opening the library only displays static previews.
+
+**Open** also reads compatible Swim Studio models, retaining crystal constraints, exchange tensors, fields and directions. GLC starts these with a thermal plan. Files with a rotating-frame spiral or enabled Ewald dipoles require changing the source model before import.
 
 - **Lattice** edits vectors, basis positions, global or local fields, open edges and supercells. Choose **No symmetry** for direct entry. Under **Symmetry**, search for a layer or space group by number or symbol, or filter by crystal system and point group. Numeric fields accept fractions and arithmetic. **Supercell** includes **Open edges**. Leave the repeats at one to open an edge without enlarging the cell. The Cells control changes only the displayed repetitions.
 - **Sites** edits positions, moment frames, local axes, single-ion tensors and spin spaces. Use a positive integer or half-integer quantum spin for all sites or override it by site or orbit. Classical Heisenberg, planar and Ising variables have unit length. A planar normal or Ising axis belongs to the spin space.
@@ -22,6 +26,8 @@ The first draft is a honeycomb antiferromagnet. **New** starts a blank unit cell
 - **Reference** selects the thermal trace, Ising axes or a high-field expansion. For high field, use the physical onsite terms or independent spin-space reference fields. Choosing **None** leaves stored directions available for later editing and omits them from thermal requests.
 
 **Add site** and **Add exchange** open below their lists. Toggle **Preview** to inspect the change. Press **Add site** or **Add exchange** to keep it, or close the form to discard it.
+
+Under **Supercell → Ordering vector**, a single period-two vector reverses the translated spins. For longer periods, choose a Cartesian spin plane or supply a signed normal. Select a site in the preview or step through the spin directions with the arrows. **Apply supercell** makes the copies individually editable. Thermal traces omit the reference directions.
 
 Select spheres and bonds to edit them. Drag to rotate any model, including chains and layers. Shift-drag or middle-drag to pan. Choose **c** for a face-on view of a standard layer, or the cube to restore the default angle. Use the wheel or pinch to zoom. The desktop divider resizes the editor. On narrow screens tap a tab or drag the handle to resize the sheet.
 
@@ -99,6 +105,8 @@ npm test
 npm run benchmark
 npx playwright install --with-deps chromium firefox webkit
 npm run test:browsers
+node tools/example-previews.mjs --check
+node tools/gallery.mjs chromium firefox webkit
 node tools/interactive.mjs chromium firefox webkit
 node tools/model-editor.mjs chromium firefox webkit
 node tools/calculation-page.mjs chromium firefox webkit
@@ -106,6 +114,6 @@ node tools/series-page.mjs chromium firefox webkit
 npm run build
 ```
 
-The figure tests require `pdftoppm` from `poppler-utils`. To check Python exports, activate an environment containing the pinned native GLC and run `node tools/check-exports.mjs`. Set `PYTHON` to select the interpreter. For the Python reference suite install `tools/requirements.txt` in that environment and run `PYTHONPATH=py python -m pytest -q py/tests`.
+After changing a calculation or solver, regenerate the thumbnails with `node tools/example-previews.mjs` and inspect the differences. The figure tests require `pdftoppm` from `poppler-utils`. To check Python exports, activate an environment containing the pinned native GLC and run `node tools/check-exports.mjs`. Set `PYTHON` to select the interpreter. For the Python reference suite install `tools/requirements.txt` in that environment and run `PYTHONPATH=py python -m pytest -q py/tests`.
 
 [Build and timings](docs/WASM.md) · [Worker protocol](docs/PROTOCOL.md) · [Source differences](docs/DEVIATIONS.md) · [Vista credits](VISTA-SYNC.md) · [MIT license](LICENSE)

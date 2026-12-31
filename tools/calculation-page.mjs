@@ -190,7 +190,7 @@ async function exercise(browser,url) {
 
   await page.setViewportSize({width:1250,height:830});
   await page.click('nav a[href="#model"]');
-  await page.click('#examples');
+  await page.click('#examples');await page.click('#models-tab');
   await page.click('[data-example=kitaev]');
   await page.click('[data-act="tab:sites"]');
   await page.click('#ion-trigger');
@@ -252,7 +252,7 @@ async function exercise(browser,url) {
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await page.setViewportSize({width:1250,height:830});
   await page.click('nav a[href="#model"]');
-  await page.click('#examples');
+  await page.click('#examples');await page.click('#models-tab');
   await page.click('[data-example=kitaev]');
   await page.click('[data-act=calculate]');
   await click('Measurements');
@@ -296,7 +296,7 @@ async function exercise(browser,url) {
   assert.equal(await results.locator('[data-result=energies] thead th').count(),2);
 
   await page.click('nav a[href="#model"]');
-  await page.click('#examples');
+  await page.click('#examples');await page.click('#models-tab');
   await page.click('[data-example=planar]');
   await page.click('[data-act=calculate]');
   await enter('Expansion order',4);
@@ -338,7 +338,7 @@ async function exercise(browser,url) {
   assert.match(facts,/Estimated peak inventory .* MiB/);
 
   await page.click('nav a[href="#model"]');
-  await page.click('#examples');
+  await page.click('#examples');await page.click('#models-tab');
   await page.click('[data-example=kagome_dm]');
   await page.click('[data-act=calculate]');
   await run();

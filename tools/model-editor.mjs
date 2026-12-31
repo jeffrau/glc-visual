@@ -9,7 +9,7 @@ async function symmetry_editor(browser,url) {
   page.on('pageerror',error=>{console.error(error);errors.push(error.message);});
   page.setDefaultTimeout(9000);
   const act=k=>page.locator('[data-act="'+k+'"]').first().click();
-  const example=async id=>{await page.click('#examples');await page.click('[data-example="'+id+'"]');};
+  const example=async id=>{await page.click('#examples');await page.click('#models-tab');await page.click('[data-example="'+id+'"]');};
   const state=()=>page.evaluate(()=>JSON.stringify(model));
   const matrix=page.locator('#bond-matrix input');
   const apply=()=>page.click('#bond-editor .primary');
@@ -155,7 +155,7 @@ async function inline_editor(browser,url) {
   const enter=async(k,v)=>{await field(k).fill(v);await field(k).press('Enter');};
   const state=()=>page.evaluate(()=>JSON.stringify(model));
   const original=async()=>JSON.parse(await state());
-  const choose=async id=>{await page.click('#examples');await page.click('[data-example='+id+']');};
+  const choose=async id=>{await page.click('#examples');await page.click('#models-tab');await page.click('[data-example='+id+']');};
   try {
     await page.goto(url);
     await page.waitForSelector('[data-act=calculate]');
@@ -258,12 +258,84 @@ async function inline_editor(browser,url) {
   } finally {await page.close();}
 }
 
+async function spin_preview(browser,url) {
+  const page=await browser.newPage({viewport:{width:1160,height:840}});
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  const act=k=>page.click('[data-act="'+k+'"]');
+  const enter=async (key,value)=>{
+    const input=page.locator('[data-set="'+key+'"]');
+    await input.fill(value);
+    await input.press('Enter');
+  };
+  const orders=()=>page.evaluate(()=>draft.preview.sites.map(s=>s.order));
+  const inspector=page.locator('.spin-inspector');
+  try {
+    await page.goto(url);
+    await page.click('#examples');
+    await page.click('#lattices-tab');
+    await page.click('[data-model=chain]');
+    await act('reference:ising');
+    await act('supercell');
+    await act('cellMethod:vector');
+    const [first,second]=await orders();
+    assert.equal(first[2],1);
+    assert.ok(first.every((v,i)=>v===-second[i]));
+    assert.equal(await inspector.count(),0);
+    await enter('draft.vector.0','1/3');
+    await inspector.waitFor();
+    assert.equal(await page.evaluate(()=>draft.plane),'ZX');
+    assert.ok(Math.abs((await orders())[1][0]-Math.sqrt(.75))<1e-12);
+    await act('inspect_spin:1');
+    assert.equal(await page.evaluate(()=>draft.inspected),2);
+    await page.evaluate(()=>pick({n:{i:0,t:[0,0,0]}}));
+    assert.equal(await page.evaluate(()=>draft.inspected),0);
+    await act('spin_plane:XY');
+    assert.match(await inspector.textContent(),/parallel/);
+    await act('spin_plane:YZ');
+    assert.ok((await orders())[1][1]<0);
+    await act('spin_plane:ZX');
+    await act('spin_plane:custom');
+    await enter('draft.axis.1','0');
+    assert.ok(await page.isDisabled('[data-act=applySupercell]'));
+    await enter('draft.axis.1','-1');
+    const spins=await orders();
+    assert.ok(spins[1][0]<0);
+    assert.equal(await page.evaluate(()=>model.sites.length),1);
+    await act('spin_plane:XY');
+    await act('spin_plane:custom');
+    assert.deepEqual(await orders(),spins);
+    await act('applySupercell');
+    assert.deepEqual(await page.evaluate(()=>model.sites.map(s=>s.order)),spins);
+    await page.setViewportSize({width:360,height:740});
+    await page.press('#sheet-handle','End');
+    await act('editSupercell');
+    assert.equal(await page.locator('main aside').getAttribute('data-height'),'half');
+    assert.equal(await inspector.count(),0);
+    await act('reseed:seed');
+    await inspector.scrollIntoViewIfNeeded();
+    assert.ok(await inspector.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    assert.deepEqual(await orders(),spins);
+    await act('cancelSupercell');
+    const original=await page.evaluate(()=>structuredClone(model));
+    for(const [key,version,message] of [['spiral',4,/explicit magnetic cell/],['dipolar',3,/Ewald/]]) {
+      const data={version,model:{...original,[key]:{enabled:true,q:[1/3,0,0],axis:[0,1,0]}}};
+      await page.locator('#file').setInputFiles({name:'model.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))});
+      await page.waitForFunction(text=>document.getElementById('status-message').textContent.includes(text),message.source);
+      assert.deepEqual(await page.evaluate(()=>model),original);
+    }
+    assert.deepEqual(errors,[]);
+    console.log('Spin planes, inspection, custom normals, mobile editing and Swim import guards passed.');
+  } finally {await page.close();}
+}
+
 const {url,server}=await serve();
 try {
   for (const name of process.argv.length>2?process.argv.slice(2):['chromium']) {
     const browser=await ({chromium,firefox,webkit})[name].launch();
     try {
       console.log(name,browser.version());
+      await spin_preview(browser,url);
       await inline_editor(browser,url);
       await symmetry_editor(browser,url);
     } finally {await browser.close();}

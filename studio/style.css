@@ -320,21 +320,40 @@ dialog::backdrop {background:#1d1d1d40}
 .file-menu button {display:flex;justify-content:flex-start;border:0;width:100%;padding:8px 12px;gap:8px}
 #library {width:min(890px,96vw);max-width:96vw;max-height:92dvh;padding:20px 24px}
 #library-heading {font-size:24px}
-#example-list {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}
-#example-list button {padding:15px 4px;text-align:left;justify-content:start;gap:15px;white-space:normal;border:0;border-bottom:1px solid var(--line);border-radius:0}
-#example-list img {width:29%;height:auto;border:1px solid var(--line);border-radius:3px}
-#example-list b {display:block;font-size:18px;line-height:1.2}
+.example-list {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}
+.example-list button {display:grid;grid-template-columns:min(29%,120px) minmax(0,1fr);gap:15px;padding:15px 4px;text-align:left;white-space:normal;border:0;border-bottom:1px solid var(--line);border-radius:0}
+.example-list :is(img,svg) {width:100%;height:auto;border:1px solid var(--line);border-radius:3px}
+.example-list b {display:block;font-size:18px;line-height:1.2}
 .example-meta,.example-cue {display:block;font-size:14px}
 .example-meta {margin:2px 0 5px}
 .example-cue {color:var(--muted)}
-#sources {margin:12px 0 0;font-size:14px}
-#sources a {text-decoration:underline;text-underline-offset:2px}
-#sources a:hover {color:var(--error)}
+.example-sources {margin:12px 0 0;font-size:14px}
+.example-sources a {text-decoration:underline;text-underline-offset:2px}
+.example-sources a:hover {color:var(--error)}
 @media(max-width:775px) {
   #library {padding:12px;width:min(510px,96vw)}
-  #example-list {grid-template-columns:1fr}
-  #example-list button {gap:10px;padding:12px 0}
-  #example-list img {max-width:120px}
+  .example-list {grid-template-columns:1fr}
+  .example-list button {gap:10px;padding:12px 0}
+}
+
+#library[open] {display:flex;flex-direction:column;height:min(880px,92dvh);overflow:hidden}
+#library>.row,#library>.tabs,#calculation-filter {flex:none}
+#library>:is(#models,#templates,#calculations) {overflow-y:auto;overscroll-behavior:contain;scroll-padding:4px;min-height:0}
+#calculation-filter {align-self:flex-start;margin:12px 0 0}
+#calculation-filter button {padding-inline:16px}
+.example-list button {align-items:center;min-width:0;overflow-wrap:anywhere}
+.example-list button:focus-visible {outline-offset:-2px}
+@media(max-width:500px) {
+  .library-tabs {gap:0;justify-content:space-between}
+  #calculation-filter {width:100%}
+  #calculation-filter button {padding-inline:4px;flex:auto}
+  .example-list b {font-size:16px}
+  #library .row>.inline {gap:4px}
+  #library #blank {padding-inline:6px}
+}
+@media(max-width:365px) {
+  #library #blank svg {display:none}
+  #library .library-tabs button,#library #blank,#calculation-filter button {font-size:14px}
 }
 #templates {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(135px,45%),1fr));gap:8px;margin:14px 0}
 #templates button {flex-direction:column;position:relative;white-space:normal}

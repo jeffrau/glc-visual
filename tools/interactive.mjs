@@ -50,7 +50,7 @@ async function exercise(browser,name) {
     assert.equal(await page.locator('header button:disabled').count(),5);
     await request.continue();
     await click('#examples');
-    await page.locator('[data-example=kitaev]').waitFor();
+    await page.locator('[data-calculation=kitaev-neutrons]').waitFor();
     await page.keyboard.press('Escape');
     assert.equal(await page.locator('header button:disabled').count(),0);
     assert.equal(await page.locator('dialog[open]').count(),0);
@@ -102,7 +102,7 @@ async function exercise(browser,name) {
     await click('#new');assert.equal((await get()).model.sites.length,0);
     await load(file);await page.waitForFunction(()=>document.querySelector('#title').textContent.includes('Honeycomb'));
     assert.equal((await get()).model.groups.length,2);
-    await click('#examples');await click('[data-example=yb]');
+    await click('#examples');await click('#models-tab');await click('[data-example=yb]');
     await page.locator('#group-trigger').waitFor();
     await action('pick_group');
     assert.equal(await page.locator('#group-list button').count(),230);

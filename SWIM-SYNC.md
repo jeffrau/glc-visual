@@ -1,6 +1,6 @@
 # Swim Studio imports
 
-The model workspace follows Swim Studio 0.7.0 at `a0efde13cebe9329e36e84e1d610a74b938dba03`. The repositories have independent source trees. Updates and reviews are manual in both directions. Retain the [MIT notice](studio/LICENSE) and the notices under `studio/fonts` and `studio/js`.
+The model workspace follows Swim Studio 0.7.0 at `a0efde13cebe9329e36e84e1d610a74b938dba03`. The subsequent review through [Swim Studio](https://jeffrau.ca/swim/) at `846184962f09ec645e68d2b80969149a1793c0e3` covers the example grid, spin-plane controls, mobile preview and spiral inspector. The repositories have independent source trees. Updates and reviews are manual in both directions. Retain the [MIT notice](studio/LICENSE) and the notices under `studio/fonts` and `studio/js`.
 
 | Swim source | GLC Visual | Local changes |
 | --- | --- | --- |
@@ -14,6 +14,8 @@ The model workspace follows Swim Studio 0.7.0 at `a0efde13cebe9329e36e84e1d610a7
 | `web/studio/tests/symmetry.test.cjs` | `tests/symmetry.cjs` | Local bundle and GLC supercell and metadata tests |
 
 GLC owns the calculation and results modules in `src/studio`, the direct WebAssembly worker, file formats, series analysis and figure tools. Importing a compatible Swim JSON file uses the model only. A saved GLC Visual draft retains all editor constraints. An expanded GLC model is a list of physical sites and bonds.
+
+The controls from Swim’s spiral editor seed an explicit commensurate supercell here. GLC keeps the right-handed laboratory normal, translation, phase and spin preview. Only the finite supercell and its editable spins enter the calculation. The inspector selection stays in the draft. Swim’s rotating-frame solver, spin-wave settings and Ewald interaction are outside this interface. Import rejects active spiral and dipolar terms to prevent a silent change to the model.
 
 ## Conventions to check when updating
 
