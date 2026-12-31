@@ -59,6 +59,7 @@ try {
         assert.equal(native.expansion.kind,kind);
         assert.ok(!input.plan.algorithms[kind]);
         assert.equal(native.expansion.algorithm,input.plan.auxiliary_field?'sites':undefined);
+        const start=performance.now();
         await page.click('#calc-run');
         const series=results.locator('[data-result=series]');
         await series.waitFor();
@@ -67,18 +68,21 @@ try {
           assert.equal(await series.inputValue(),'@dispersion');
           if(input.plan.neutron||input.plan.dsf)
             assert.equal(await results.locator('[data-result=structure]').getAttribute('aria-pressed'),'true');
-          if(input.model.ion&&input.plan.neutron) {
-            const ff=results.locator('[data-result=form-factor]');
-            await ff.check();
-            await ff.uncheck();
-          }
         } else {
           await results.locator('[data-result=coefficient-body] tr').first().waitFor();
           await results.locator('.chart svg').first().waitFor();
           assert.equal(await series.inputValue(),input.plan.initial_series??'heat_capacity_over_kB_per_site');
         }
+        const elapsed=(performance.now()-start)/1000;
+        if(input.model.ion&&input.plan.neutron) {
+          const ff=results.locator('[data-result=form-factor]');
+          await ff.check();
+          await ff.uncheck();
+        }
         assert.deepEqual(errors,[]);
-        console.log(name,id,await series.inputValue());
+        const info=await results.locator('[data-result=info]').textContent();
+        assert.equal(info.split(' · ')[0],'Order '+order);
+        console.log(name,id,order,elapsed.toFixed(2)+'s',await series.inputValue());
         await page.click('nav a[href="#model"]');
         await page.waitForSelector('[data-act=calculate]');
       }
