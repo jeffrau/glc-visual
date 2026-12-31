@@ -2,7 +2,11 @@
 
 Choose **Examples → Calculations** in [GLC Visual](https://jeffrau.ca/glc-visual/), select a card and choose **Plan calculation → Run**. Every model, measurement and order is editable. You can change the plotted quantity in Results.
 
-Each example uses Automatic. We chose its starting order by timing the calculation through the first plot in desktop browsers. Most take a few seconds. A single extra order can multiply the running time or memory use. You can change **Expansion order** before running. Check successive orders and approximants before drawing conclusions near $\lambda=1$ or at low temperatures. The material examples illustrate field and reference choices. The neutron spectra show the one-particle contribution.
+The Kagome correlations, square thermodynamics and transverse-field Ising chain examples select **Abstract graphs** in **Solver** to reuse equivalent clusters. The others use **Automatic**. All settings remain editable.
+
+We timed the first solve in a fresh worker and checked time to the first plot in desktop browsers. To compare orders on your device, open [Example timings](https://jeffrau.ca/glc-visual/benchmark.html#examples), choose a calculation and press **Measure**. Compare the **First solve** column across orders. The median of three repeats shows how much work the solver can reuse in the same worker. A single extra order can multiply running time or memory use.
+
+Check successive orders and approximants before drawing conclusions near $\lambda=1$ or at low temperatures. The material examples illustrate field and reference choices. The neutron spectra show the one-particle contribution.
 
 ## Ising expansions
 
@@ -12,7 +16,7 @@ Start with the dispersion, then select **Expectation · ms** and **Susceptibilit
 **Triangular antiferromagnet · order 7**
 Select **Expectation · m120**. Each site has its own matrix for $\hat{\mathbf n}_i\cdot\mathbf S_i$. The three reference directions sum to zero, yet the local projection starts at $1/2$. This measures the $120^\circ$ order directly.
 
-**Square $J_1$–$J_2$ stripes · order 5**
+**Square $J_1$–$J_2$ stripes · order 6**
 Select **Expectation · Cy** to see $\mathbf S_i\cdot\mathbf S_j$ along a stripe. For a second run, select only the two $J_{1b}$ bonds across the stripes in the bond operator. Compare the two series in History. Their zeroth-order terms have opposite signs.
 
 **Alternating spin chain · order 12**
@@ -23,7 +27,7 @@ Inspect the four-site type-III magnetic cell. The auxiliary field is $1$ meV alo
 
 ## High-field expansions
 
-**Transverse-field Ising chain · order 15**
+**Transverse-field Ising chain · order 17**
 The exchange is $-S_i^x S_{i+1}^x$ in meV and the Zeeman splitting is $0.75$ meV. At $\lambda=1$, the band runs from $0.25$ meV at $q=0$ to $1.25$ meV at $q=1/2$. Change the order and inspect the middle of the band as well as the endpoints.
 
 **Honeycomb ferromagnet · order 3**
@@ -40,10 +44,10 @@ Open **Reference fields** and inspect the two tilted directions. The independent
 
 ## High-temperature expansions
 
-**Square Heisenberg model · order 10**
+**Square Heisenberg model · order 13**
 This is the same nearest-neighbour $S=1/2$ Hamiltonian as the square Néel example in a one-site cell. Compare the heat capacity and uniform susceptibility, then inspect the Padé table. Check the spread among nearby approximants as you decrease temperature.
 
-**Kagome antiferromagnet · order 7**
+**Kagome antiferromagnet · order 11**
 Choose **Covariance · mz** at $q_1$ through $q_4$. These are $\Gamma$, $K$, $M$ and $\Gamma'$ in the fractional basis of this cell, respectively $(0,0)$, $(2/3,1/3)$, $(1/2,0)$ and $(1,0)$. Compare the first correction to the common infinite-temperature value of $1/4$.
 
 **Spin-1 chain · order 8**

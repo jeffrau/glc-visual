@@ -1,5 +1,5 @@
-// Select through the real gallery, inspect the JSON sent to GLC, then run
-// each calculation. No imported projects or precomputed results.
+// Time a normal Run click through the first plot and read the worker's own
+// timing separately. Inspect input afterwards so it cannot preheat the worker.
 import {chromium,firefox,webkit} from 'playwright';
 import assert from 'node:assert/strict';
 import {serve} from './serve.mjs';
@@ -42,7 +42,7 @@ try {
       assert.ok(!workers.some(url=>url.endsWith('/glc-worker.js')));
       await page.keyboard.press('Escape');
       await page.setViewportSize({width:1270,height:880});
-      for(const {id,name:title,order,kind} of calculations) {
+      for(const {id,name:title,order,kind,algorithm} of calculations) {
         await page.click('#examples');
         assert.equal(await cards.count(),14);
         await page.click('[data-calculation="'+id+'"]');
@@ -51,15 +51,8 @@ try {
         assert.equal(input.plan.kind,kind);
         assert.equal(input.plan.order,order);
         await page.locator('[data-act=calculate]').first().click();
-        const editor=page.locator('#editor-space');
-        for(const label of ['Measurements','Solver','Inspect input'])
-          await editor.getByRole('button',{name:label,exact:true}).click();
-        const native=JSON.parse(await page.locator('#calc-report details pre').textContent());
-        assert.equal(native.expansion.order,order);
-        assert.equal(native.expansion.kind,kind);
-        assert.ok(!input.plan.algorithms[kind]);
-        assert.equal(native.expansion.algorithm,input.plan.auxiliary_field?'sites':undefined);
-        const start=performance.now();
+        await page.locator('#calc-run').evaluate(button=>button.addEventListener('click',
+          ()=>performance.mark('run-start'),{capture:true,once:true}));
         await page.click('#calc-run');
         const series=results.locator('[data-result=series]');
         await series.waitFor();
@@ -73,7 +66,7 @@ try {
           await results.locator('.chart svg').first().waitFor();
           assert.equal(await series.inputValue(),input.plan.initial_series??'heat_capacity_over_kB_per_site');
         }
-        const elapsed=(performance.now()-start)/1000;
+        const elapsed=await page.evaluate(()=>performance.measure('through-plot','run-start').duration/1000);
         if(input.model.ion&&input.plan.neutron) {
           const ff=results.locator('[data-result=form-factor]');
           await ff.check();
@@ -82,7 +75,19 @@ try {
         assert.deepEqual(errors,[]);
         const info=await results.locator('[data-result=info]').textContent();
         assert.equal(info.split(' · ')[0],'Order '+order);
-        console.log(name,id,order,elapsed.toFixed(2)+'s',await series.inputValue());
+        await results.locator('[data-result=details] summary').click();
+        const time=results.locator('.r-facts span').filter({hasText:/^Time /}).locator('b');
+        assert.ok(parseFloat(await time.textContent())>0);
+        console.log(name,id,order,'solver',await time.textContent(),'through plot',elapsed.toFixed(2)+' s',await series.inputValue());
+        await page.click('nav a[href="#calculation"]');
+        const editor=page.locator('#editor-space');
+        for(const label of ['Measurements','Solver','Inspect input'])
+          await editor.getByRole('button',{name:label,exact:true}).click();
+        const native=JSON.parse(await page.locator('#calc-report details pre').textContent());
+        assert.equal(native.expansion.order,order);
+        assert.equal(native.expansion.kind,kind);
+        assert.equal(input.plan.algorithms[kind],algorithm);
+        assert.equal(native.expansion.algorithm,input.plan.auxiliary_field?'sites':algorithm);
         await page.click('nav a[href="#model"]');
         await page.waitForSelector('[data-act=calculate]');
       }

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import Examples from '../studio/js/examples.js';
 import Model from '../studio/js/model.js';
+import {calculations,example_project} from '../src/studio/examples.js';
 import {defaultPlan,planFromRun,samplePath,specification,validatePlan} from '../src/studio/plan.js';
 import {expandModel,importModel,remapLegacyProbes} from '../src/studio/model.js';
 import {makeOperator} from '../src/compute/measurements.js';
@@ -21,6 +22,33 @@ test('every example has an editable plan and runs at its specified order in the 
     const reply=dispatch({op:'run',run});
     assert.equal(reply.type,'done',id+' '+reply.error?.message);
     assert.equal(JSON.parse(reply.value.text).computed_order,p.order,id);
+  }
+});
+
+test('graph examples match Automatic for the same series, momenta and hopping at order six',async()=>{
+  const {dispatch}=await loadRuntime();
+  for (const {id,algorithm} of calculations) {
+    if (algorithm!=='abstract_graphs') continue;
+    const {model,plan}=example_project(id,Examples,Model);
+    const calculate=algorithms=>{
+      const run=solve(model,{...plan,order:6,algorithms});
+      const reply=dispatch({op:'run',run});
+      assert.equal(reply.type,'done',reply.error?.message);
+      const result=JSON.parse(reply.value.text);
+      assert.equal(result.computed_order,6);
+      return result;
+    };
+    const graph=calculate(plan.algorithms),automatic=calculate({});
+    assert.equal(graph.algorithm,algorithm);
+    assert.deepEqual(graph.hopping,automatic.hopping);
+    assert.deepEqual(Object.keys(graph.series).sort(),Object.keys(automatic.series).sort());
+    for (const [key,series] of Object.entries(graph.series)) {
+      const other=automatic.series[key];
+      assert.equal(series.known_order,other.known_order);
+      assert.equal(series.coefficients.length,other.coefficients.length);
+      series.coefficients.forEach((value,n)=>
+        assert.ok(Math.abs(value-other.coefficients[n])<1e-13,id+' '+key+' order '+n));
+    }
   }
 });
 

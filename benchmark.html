@@ -7,6 +7,12 @@
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="katex-stix.css">
   <link rel="stylesheet" href="style.css">
+  <script type="importmap">{"imports":{"katex":"./vendor/katex.js"}}</script>
+  <script defer src="studio/js/model.js"></script>
+  <script defer src="studio/js/supercell.js"></script>
+  <script defer src="studio/crystal-symmetry.js"></script>
+  <script defer src="studio/js/symmetry.js"></script>
+  <script defer src="studio/js/examples.js"></script>
   <script type="module" src="src/benchmark.js"></script>
 </head>
 <body data-state="idle">
@@ -21,6 +27,27 @@
   </header>
   <main>
     <h1>Browser Benchmark</h1>
+    <nav aria-label="Benchmark">
+      <a href="#references" aria-current="page">Reference checks</a>
+      <a href="#examples">Example timings</a>
+    </nav>
+    <section id="example-panel" hidden>
+      <p class="lead">Each test starts a new worker. Compare the first solve with the median of three repeats in that worker. Repeats can reuse intermediate results.</p>
+      <form id="example-form">
+        <label>Calculation<select id="example"></select></label>
+        <label>Order<input id="example-order" type="number" inputmode="numeric" min="0" required></label>
+        <button id="measure">Measure</button>
+        <button id="stop" type="button" hidden>Cancel</button>
+      </form>
+      <p id="example-status" role="status">Ready</p>
+      <table>
+        <caption>Time in seconds</caption>
+        <thead><tr><th>Order</th><th>Startup</th><th>First solve</th><th>Median</th></tr></thead>
+        <tbody id="example-times"></tbody>
+      </table>
+      <p class="note">Startup includes loading WebAssembly. Solver times exclude startup, saving and plotting. Tests leave your project and history untouched. Keep this tab visible. Increasing the order by one can multiply the time and memory needed.</p>
+    </section>
+    <div id="reference-panel">
     <p class="lead">Check three linked-cluster expansions against known results, then time the square-lattice Heisenberg model on this device. Each calculation runs on one core in a Web Worker.</p>
     <div class="actions">
       <button id="run">Run Benchmark</button><button id="cancel" hidden>Cancel</button>
@@ -69,6 +96,7 @@
       </section>
     </div>
     <details id="details" hidden><summary>Benchmark Report</summary><pre id="report"></pre></details>
+    </div>
     <footer>GLC uses software binary128 for its main arithmetic in this build. Floating coefficients are saved at double precision. Automatic symmetry reduction is off.</footer>
   </main>
 </body>

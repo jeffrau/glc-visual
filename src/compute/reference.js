@@ -7,8 +7,7 @@ function verify(name, actual, expected) {
   }
 }
 
-export async function benchmark(request, examples, update) {
-  const start = performance.now();
+export async function benchmark(request, examples, update, start = performance.now()) {
   const capabilities = await request('init');
   const coldMs = performance.now() - start;
   update('ready', { capabilities, coldMs });

@@ -32,10 +32,9 @@ const Examples=(()=>{
     {"dimension":3,"number":227,"letters":"d","axes":[[-0.8164965809277261,0.4082482904638631,0.4082482904638631],[0,-0.7071067811865476,0.7071067811865476],[0.5773502691896258,0.5773502691896258,0.5773502691896258]],"id":"er","ion":"er3+","name":"Er₂Ti₂O₇","subtitle":"ψ₂ order","notes":"16d, $Fd\\bar{3}m$. Local $(J_{zz},J_{\\pm},J_{\\pm\\pm},J_{z\\pm}) = (-0.025,0.065,0.042,-0.0088)$ meV. $g_\\perp = 5.97$, $g_\\parallel = 2.45$.","reference":"Savary et al.","url":"https://arxiv.org/abs/1204.1320","units":10.0727,"g":[4.796666666666667,-1.1733333333333331],"order":[[-2,1,1],[-2,-1,-1],[2,-1,1],[2,1,-1]],"bonds":[[0,1,[0,0,0],[0.057937707245437155,0.0028516402170389197,-0.11353114637728148,-0.09929671956592222]]],"spin":0.5,"path":[["(222)",2,2,2],["(220)",1,1,2],["(000)",0,0,0]],"kind":"high_temperature","degree":3,"description":"ψ₂ order · 4 sites per cell."}
   ];
   for(const e of entries) e.mode=({ising:'Ising',high_field:'High field',high_temperature:'High temperature'})[e.kind];
-  function project(id) {
+  function project(id,plan=node?{}:defaultPlan()) {
     const e=entries.find(item=>item.id===id);
     M.ensure(e,'Unknown example.');
-    const plan=node?{}:defaultPlan();
     Object.assign(plan,{kind:e.kind,order:e.degree,customField:false,excitation:!!e.excitation});
     if(e.path) plan.path=e.path.map(([label,...q])=>({label,q}));
     if(e.template) {

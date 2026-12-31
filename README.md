@@ -2,7 +2,7 @@
 
 **NO CI OR GITHUB ACTIONS. Run all builds and tests locally. Keep the website at the root of `main`.**
 
-[Open GLC Visual](https://jeffrau.github.io/glc-visual/) · [Browser benchmark](https://jeffrau.github.io/glc-visual/benchmark.html)
+[Open GLC Visual](https://jeffrau.github.io/glc-visual/) · [Browser benchmark](https://jeffrau.ca/glc-visual/benchmark.html) · [Example timings](https://jeffrau.ca/glc-visual/benchmark.html#examples)
 
 Build a spin model, plan a linked-cluster calculation and explore the resulting series or dispersion. The browser runs the C++ [GLC](https://github.com/jeffrau/glc) solver directly as WebAssembly in a local Web Worker. The same worker evaluates Padé approximants and spectra. No account, remote computation or analytics are involved.
 
@@ -102,6 +102,12 @@ node tools/example-previews.mjs
 Set `GLC_REPO` to a local clone containing the pinned commit for an offline build. The script reads a clean Git archive, preserving the checkout. Review the generated module, loader, manifest and examples together. Run the checks below and compare the Python exports with the matching native release. Check the release again immediately before pushing main.
 
 After publication, run `npm run check:release -- --live` to compare the public manifest, loader and WebAssembly binary byte for byte with the tested files. Open the live site in a clean browser, confirm the displayed version and run the square Néel dispersion and a thermal example. Confirm the solver revision in the worker before reporting the update complete.
+
+## Timing examples
+
+Choose a calculation and an order in [Example timings](https://jeffrau.ca/glc-visual/benchmark.html#examples). Each press of **Measure** starts a fresh worker. Startup includes module loading and initialization and depends on the browser cache. The first solve and each of three repeats use the time reported inside the worker around the GLC call. They exclude model preparation, history and plotting. The same worker can reuse intermediate results, so use the first solve to choose a gallery order. Keep the tab visible and repeat the whole test for another independent first solve.
+
+Run `node tools/browsers.mjs chromium --gallery-orders` to time every calculation at its starting order. Without the flag the browser test checks the controls at order 2. The gallery check below also reports the elapsed time from **Run** through the first plot, including startup and saving. It inspects the input afterwards. Check higher orders for new nonzero terms, memory use and time before updating the example and regenerating its preview.
 
 ## Checks
 

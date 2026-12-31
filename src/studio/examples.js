@@ -20,7 +20,7 @@ export const calculations=[
     cue:'Compare the one-particle neutron intensities at $M$ and $M^\\prime$.',
     setup:()=>({excitation:true,neutron:true})},
   {id:'kagome-correlations',title:'Kagome correlations',name:'Kagome antiferromagnet · equal-time correlations',
-    kind:thermal,order:7,lattice:'kagome',
+    kind:thermal,order:11,algorithm:'abstract_graphs',lattice:'kagome',
     cue:'Compare the covariance at $\\Gamma$, $K$, $M$ and $\\Gamma^\\prime$ in that order.',
     setup(m) {
       m.groups[0].J=1;
@@ -60,7 +60,7 @@ export const calculations=[
       return {initial_series:'susceptibility_per_site'};
     }},
   {id:'transverse-ising',title:'Transverse-field Ising chain',name:'Transverse-field Ising chain',
-    kind:field,order:15,lattice:'chain',
+    kind:field,order:17,algorithm:'abstract_graphs',lattice:'chain',
     cue:'Follow the single band from the zone centre to the zone edge.',
     setup(m) {
       m.groups[0].J=diag(-1,0,0);
@@ -88,7 +88,7 @@ export const calculations=[
       return {excitation:true,neutron:true};
     }},
   {id:'stripe-bonds',title:'Square $J_1$–$J_2$ stripes',name:'Square J₁–J₂ · stripe correlations',
-    kind:ising,order:5,source:'stripe',
+    kind:ising,order:6,source:'stripe',
     cue:'Measure $\\mathbf S_i\\cdot\\mathbf S_j$ along a stripe. Try the bonds across it next.',
     setup(m,model) {
       const bonds=expandModel(m,model).bonds.filter(b=>b.a===b.b).map(b=>b.id);
@@ -102,7 +102,7 @@ export const calculations=[
       return {customField:true,mean:'mz',initial_series:moment};
     }},
   {id:'square-thermal',title:'Square thermodynamics',name:'Square Heisenberg · thermodynamics',
-    kind:thermal,order:10,source:'thermal',
+    kind:thermal,order:13,algorithm:'abstract_graphs',source:'thermal',
     cue:'Compare heat capacity, uniform susceptibility and nearby Padé approximants.'}
 ];
 
@@ -110,10 +110,11 @@ export function example_project(id,originals,model_api) {
   const entry=calculations.find(e=>e.id===id);
   if(!entry) throw Error('Unknown calculation example.');
   const {source,lattice,spin=.5,name,kind,order,setup}=entry;
-  const original=source&&originals.project(source);
+  const original=source&&originals.project(source,{});
   const model=original?.model??originals.lattice(lattice,spin);
   model.name=name;
   const plan={...defaultPlan(),kind,order,customField:false,...setup?.(model,model_api)};
+  if(entry.algorithm) plan.algorithms[kind]=entry.algorithm;
   if(plan.excitation&&original?.plan.path) plan.path=original.plan.path;
   return {model,plan};
 }
