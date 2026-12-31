@@ -28,7 +28,7 @@ function shellCase(model) {
 const cells=Object.keys(Model.lattices).map(id=>shellCase(Examples.lattice(id,.5)));
 const cases=new Map();
 for (const key of ['square','planar','dimer']) cases.set(key,await example(key));
-cases.set('triangular-automatic',await triangularResponse());
+cases.set('triangular-clusters',await triangularResponse());
 cases.set('neel-response',await neelResponse());
 const spatial=await example('planar');
 spatial.measurements.push({kind:'covariances',momenta:[[.125,.375,0]]});

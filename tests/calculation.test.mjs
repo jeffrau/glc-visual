@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import Examples from '../studio/js/examples.js';
 import Model from '../studio/js/model.js';
-import {calculations,example_project} from '../src/studio/examples.js';
+import {example_project} from '../src/studio/examples.js';
 import {defaultPlan,planFromRun,samplePath,specification,validatePlan} from '../src/studio/plan.js';
 import {expandModel,importModel,remapLegacyProbes} from '../src/studio/model.js';
 import {makeOperator} from '../src/compute/measurements.js';
@@ -25,24 +25,41 @@ test('every example has an editable plan and runs at its specified order in the 
   }
 });
 
-test('graph examples match Automatic for the same series, momenta and hopping at order six',async()=>{
+test('Automatic selects graphs for the thermal networks and high-field chain',async()=>{
   const {dispatch}=await loadRuntime();
-  for (const {id,algorithm} of calculations) {
-    if (algorithm!=='abstract_graphs') continue;
+  for (const [id,order] of [['kagome-correlations',6],['square-thermal',6],['transverse-ising',8]]) {
     const {model,plan}=example_project(id,Examples,Model);
-    const calculate=algorithms=>{
-      const run=solve(model,{...plan,order:6,algorithms});
+    const calculate=(settings,algorithm)=>{
+      const run=solve(model,settings);
+      assert.equal(run.expansion.algorithm,algorithm,id);
       const reply=dispatch({op:'run',run});
       assert.equal(reply.type,'done',reply.error?.message);
       const result=JSON.parse(reply.value.text);
-      assert.equal(result.computed_order,6);
+      assert.equal(result.input.expansion.algorithm,algorithm,id);
+      assert.equal(result.computed_order,settings.order);
       return result;
     };
-    const graph=calculate(plan.algorithms),automatic=calculate({});
-    assert.equal(graph.algorithm,algorithm);
-    assert.deepEqual(graph.hopping,automatic.hopping);
-    assert.deepEqual(Object.keys(graph.series).sort(),Object.keys(automatic.series).sort());
-    for (const [key,series] of Object.entries(graph.series)) {
+    const automatic=calculate({...plan,order});
+    assert.equal(automatic.algorithm,'abstract_graphs',id);
+    const graph=calculate({...plan,order,algorithms:{[plan.kind]:'abstract_graphs'}},'abstract_graphs');
+    assert.equal(graph.algorithm,'abstract_graphs',id);
+    assert.deepEqual(automatic.series,graph.series);
+    if (plan.excitation) {
+      assert.ok(automatic.hopping.length);
+      assert.deepEqual(automatic.hopping,graph.hopping);
+      // A smaller expansion of the very same chain still favors clusters.
+      assert.equal(calculate({...plan,order:6}).algorithm,'clusters');
+    } else {
+      assert.equal(automatic.kernel,'integer_marked_graph');
+      if (plan.covariance) {
+        assert.ok(automatic.static_structure.covariance.length);
+        assert.deepEqual(automatic.static_structure.covariance,graph.static_structure.covariance);
+      }
+    }
+    const clusters=calculate({...plan,order,algorithms:{[plan.kind]:'clusters'}},'clusters');
+    assert.equal(clusters.algorithm,'clusters',id);
+    assert.deepEqual(Object.keys(clusters.series).sort(),Object.keys(automatic.series).sort());
+    for (const [key,series] of Object.entries(clusters.series)) {
       const other=automatic.series[key];
       assert.equal(series.known_order,other.known_order);
       assert.equal(series.coefficients.length,other.coefficients.length);

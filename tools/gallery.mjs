@@ -42,7 +42,7 @@ try {
       assert.ok(!workers.some(url=>url.endsWith('/glc-worker.js')));
       await page.keyboard.press('Escape');
       await page.setViewportSize({width:1270,height:880});
-      for(const {id,name:title,order,kind,algorithm} of calculations) {
+      for(const {id,name:title,order,kind} of calculations) {
         await page.click('#examples');
         assert.equal(await cards.count(),14);
         await page.click('[data-calculation="'+id+'"]');
@@ -76,6 +76,10 @@ try {
         const info=await results.locator('[data-result=info]').textContent();
         assert.equal(info.split(' · ')[0],'Order '+order);
         await results.locator('[data-result=details] summary').click();
+        if (['kagome-correlations','square-thermal','transverse-ising'].includes(id)) {
+          const method=results.locator('.r-facts span').filter({hasText:/^Algorithm /}).locator('b');
+          assert.equal(await method.textContent(),'abstract_graphs',id);
+        }
         const time=results.locator('.r-facts span').filter({hasText:/^Time /}).locator('b');
         assert.ok(parseFloat(await time.textContent())>0);
         console.log(name,id,order,'solver',await time.textContent(),'through plot',elapsed.toFixed(2)+' s',await series.inputValue());
@@ -86,8 +90,8 @@ try {
         const native=JSON.parse(await page.locator('#calc-report details pre').textContent());
         assert.equal(native.expansion.order,order);
         assert.equal(native.expansion.kind,kind);
-        assert.equal(input.plan.algorithms[kind],algorithm);
-        assert.equal(native.expansion.algorithm,input.plan.auxiliary_field?'sites':algorithm);
+        assert.equal(input.plan.algorithms[kind],undefined);
+        assert.equal(native.expansion.algorithm,input.plan.auxiliary_field?'sites':undefined);
         await page.click('nav a[href="#model"]');
         await page.waitForSelector('[data-act=calculate]');
       }

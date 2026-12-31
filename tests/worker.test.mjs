@@ -86,6 +86,7 @@ test('automatic growth passes 100,000 clusters and respects independent count an
   const auto=result({});
   assert.equal(auto.type,'done',auto.error?.message);
   const data=JSON.parse(auto.value.text);
+  assert.equal(data.input.expansion.algorithm,'clusters');
   assert.equal(data.cluster_count,130252);
   assert.ok(!Object.hasOwn(data.input.limits,'max_clusters'));
   assert.equal(data.input.limits.max_support_workspace_bytes,2**30);

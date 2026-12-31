@@ -328,6 +328,7 @@ async function exercise(browser,url) {
   await enter('Support workspace',3072);
   await enter('Local workspace',2048);
   const larger=await inspect();
+  assert.equal(larger.expansion.algorithm,'clusters');
   assert.equal(larger.limits.max_support_workspace_bytes,3072*2**20);
   assert.equal(larger.limits.max_local_workspace_bytes,2048*2**20);
   await run();

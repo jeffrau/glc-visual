@@ -2,7 +2,7 @@
 
 Choose **Examples → Calculations** in [GLC Visual](https://jeffrau.ca/glc-visual/), select a card and choose **Plan calculation → Run**. Every model, measurement and order is editable. You can change the plotted quantity in Results.
 
-The Kagome correlations, square thermodynamics and transverse-field Ising chain examples select **Abstract graphs** in **Solver** to reuse equivalent clusters. The others use **Automatic**. All settings remain editable.
+All examples start on **Automatic**. At their starting orders, GLC chooses abstract graphs for Kagome correlations, square thermodynamics and the transverse-field Ising chain. Changing the order, model, measurements or resource limits can change that choice. Check **Run details** after a calculation or choose an algorithm in **Solver**.
 
 We timed the first solve in a fresh worker and checked time to the first plot in desktop browsers. To compare orders on your device, open [Example timings](https://jeffrau.ca/glc-visual/benchmark.html#examples), choose a calculation and press **Measure**. Compare the **First solve** column across orders. The median of three repeats shows how much work the solver can reuse in the same worker. A single extra order can multiply running time or memory use.
 

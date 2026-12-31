@@ -18,6 +18,9 @@ export async function triangularResponse() {
   m.name='Triangular Heisenberg antiferromagnet';
   m.cell.vectors=[[1,0],[.5,Math.sqrt(.75)]];
   m.bonds.push({...m.bonds[0],id:'xy',shift:[1,-1]});
+  // The count regression measures translated supports with automatic
+  // budgeting. Graph reduction changes the inventory being counted.
+  run.expansion.algorithm='clusters';
   run.expansion.order=8;
   return run;
 }

@@ -20,7 +20,7 @@ export const calculations=[
     cue:'Compare the one-particle neutron intensities at $M$ and $M^\\prime$.',
     setup:()=>({excitation:true,neutron:true})},
   {id:'kagome-correlations',title:'Kagome correlations',name:'Kagome antiferromagnet · equal-time correlations',
-    kind:thermal,order:11,algorithm:'abstract_graphs',lattice:'kagome',
+    kind:thermal,order:11,lattice:'kagome',
     cue:'Compare the covariance at $\\Gamma$, $K$, $M$ and $\\Gamma^\\prime$ in that order.',
     setup(m) {
       m.groups[0].J=1;
@@ -60,7 +60,7 @@ export const calculations=[
       return {initial_series:'susceptibility_per_site'};
     }},
   {id:'transverse-ising',title:'Transverse-field Ising chain',name:'Transverse-field Ising chain',
-    kind:field,order:17,algorithm:'abstract_graphs',lattice:'chain',
+    kind:field,order:17,lattice:'chain',
     cue:'Follow the single band from the zone centre to the zone edge.',
     setup(m) {
       m.groups[0].J=diag(-1,0,0);
@@ -102,7 +102,7 @@ export const calculations=[
       return {customField:true,mean:'mz',initial_series:moment};
     }},
   {id:'square-thermal',title:'Square thermodynamics',name:'Square Heisenberg · thermodynamics',
-    kind:thermal,order:13,algorithm:'abstract_graphs',source:'thermal',
+    kind:thermal,order:13,source:'thermal',
     cue:'Compare heat capacity, uniform susceptibility and nearby Padé approximants.'}
 ];
 
@@ -114,7 +114,6 @@ export function example_project(id,originals,model_api) {
   const model=original?.model??originals.lattice(lattice,spin);
   model.name=name;
   const plan={...defaultPlan(),kind,order,customField:false,...setup?.(model,model_api)};
-  if(entry.algorithm) plan.algorithms[kind]=entry.algorithm;
   if(plan.excitation&&original?.plan.path) plan.path=original.plan.path;
   return {model,plan};
 }

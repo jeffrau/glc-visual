@@ -14,14 +14,6 @@ if [[ -z "${GLC_REPO:-}" ]]; then
 fi
 git -C "$GLC_REPO" archive "$revision" | tar -xf - -C "$work/src"
 
-# Version-specific workaround for Clang and the explicit Series constructor.
-# Only change the temporary archive.
-if [[ "$revision" == 9fde7bda4e997c3607e2c1f498e7a569b7884628 ]]; then
-    file="$work/src/src/high_temperature.cpp"
-    grep -Fqx '            Job job{};' "$file"
-    sed -i 's/^            Job job{};$/            auto job = Job();/' "$file"
-fi
-
 # Never put host system headers on the cross-compiler search path.
 prefix=${HEADER_PREFIX:-/usr}
 ln -s "$prefix/include/boost" "$prefix/include/nlohmann" "$work/deps/include/"

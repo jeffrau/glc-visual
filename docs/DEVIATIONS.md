@@ -1,6 +1,6 @@
 # Source and platform differences
 
-- The [browser solver](WASM.md) uses GLC 0.32.7, pinned by full public commit. A revision-specific initialization change in the temporary build tree allows Clang to compile this version.
+- The [browser solver](WASM.md) uses GLC 0.32.8, pinned by full public commit.
 - The editor applies crystallographic constraints through the shared [crystal-symmetry](../vendor/crystal-symmetry/README.md) version 1 Wasm adapter. GLC receives the expanded sites and interactions. The serial solver has automatic symmetry reduction disabled.
 - The editor handles individual quantum and classical spins. The bridge and regression fixtures also exercise grouped sites in a dimer chain. The model editor does not yet construct custom groups.
 - Floating classical results from GLC use `classical.schema = "v1"` and omit the top-level schema version. The reader accepts that case without rewriting the original. Rational results use version 2.

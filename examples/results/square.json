@@ -1,26 +1,74 @@
 {
-  "analytic_bicyclic_embeddings": 12,
-  "analytic_pendant_cycle_embeddings": 0,
+  "abstract_graphs": {
+    "active": 47,
+    "axis_passes": [
+      {
+        "axes": "xyz",
+        "conserves_magnetization": true,
+        "hits": 0,
+        "phases": {
+          "embeddings": 0.000447681,
+          "generation": 0.000484921,
+          "placement_filter": 0.00033734,
+          "subtraction": 0.001019601,
+          "traces": 0.006682832
+        },
+        "traces": 37
+      }
+    ],
+    "bipartite": true,
+    "connected_word_traces": 0,
+    "embeddable": 37,
+    "embeddings_by_edges": [
+      "1",
+      "2",
+      "6",
+      "22",
+      "88",
+      "372",
+      "1316",
+      "1356",
+      "29",
+      "12"
+    ],
+    "generated": 89,
+    "generated_by_edges": [
+      1,
+      1,
+      1,
+      2,
+      4,
+      6,
+      15,
+      25,
+      28,
+      6
+    ],
+    "largest_product_dimension": 256,
+    "largest_workspace_bytes": 278528,
+    "sector_traces": 37,
+    "solved_by_edges": [
+      1,
+      1,
+      1,
+      2,
+      4,
+      6,
+      9,
+      8,
+      4,
+      1
+    ],
+    "subtractions": 1730
+  },
+  "algorithm": "abstract_graphs",
   "arithmetic_decimal_digits": 33,
   "backend": "high_temperature",
-  "bridge_response_kernels": 60,
-  "cluster_count": 34833,
-  "cluster_limit_counts": "translation classes",
-  "cluster_orbits": 34833,
-  "clusters_pruned": 26050,
+  "cluster_count": 37,
+  "cluster_kind": "embeddable abstract interaction graphs",
   "coefficient_convention": "coefficient[n] multiplies variable^n; ordinary Taylor coefficients",
   "computed_order": 9,
-  "enumeration": {
-    "accepted_extensions": 60631,
-    "candidate_extensions": 180391,
-    "deferred_onsite_sources": true,
-    "inventory_peak_bytes": 5231856,
-    "worker_threads": 1
-  },
-  "enumeration_reduction": "translation classes",
-  "finite_traces": 95,
-  "forbidden_weight_relative_residual": 2.7406688455424007e-35,
-  "forbidden_weight_residual": 2.7459548035208636e-35,
+  "finite_traces": 37,
   "input": {
     "expansion": {
       "kind": "high_temperature",
@@ -130,28 +178,18 @@
       "enabled": false
     }
   },
-  "kernel_batching": {
-    "cluster_limit": 0,
-    "evaluated_kernels": 0,
-    "largest_kernel_batch": 0,
-    "nonempty_batches": 0
-  },
+  "kernel": "integer_marked_graph",
   "kernel_cache": {
-    "entries": 159,
-    "estimated_bytes": 167920,
-    "hits": 8624,
-    "key_kind": "exact colored interaction graph, reduced thermal weight",
-    "misses": 159
-  },
-  "known_thermal_prefixes": {
-    "embeddings": 61,
-    "enabled": true,
-    "maximum_absolute_residual": 4.443368646108247e-36,
-    "maximum_relative_residual": 4.43753385863369e-36
+    "estimated_bytes": 127872,
+    "hits": 0
   },
   "model": "Square Heisenberg antiferromagnet",
   "phase_seconds": {
-    "enumeration": 0.185210103
+    "embeddings": 0.000447681,
+    "generation": 0.000484921,
+    "placement_filter": 0.00033734,
+    "subtraction": 0.001019601,
+    "traces": 0.006682832
   },
   "schema_version": 1,
   "series": {
@@ -355,27 +393,7 @@
     }
   },
   "sites_per_cell": 1,
-  "software_version": "0.32.7",
+  "software_version": "0.32.8",
   "source_convention": "H(source)=H-source*Q; susceptibility=d<Q>/d(source)",
-  "spin_reversal": {
-    "enabled": true,
-    "largest_dense_block": 70,
-    "paired_component_embeddings": 224,
-    "split_component_embeddings": 81
-  },
-  "symmetry": {
-    "candidate_operations": 0,
-    "clusters_reused": 0,
-    "enabled": false,
-    "spin_action": "site permutation with spin coordinates held fixed",
-    "verified_operations": 1
-  },
-  "thermal_leaf_component_bound": true,
-  "thermal_order_bound_zeros": true,
-  "weight_storage": {
-    "omitted_exact_zero": 26062,
-    "sparse": true,
-    "stored": 8771
-  },
   "worker_threads": 1
 }

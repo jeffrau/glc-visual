@@ -35,6 +35,8 @@ Select spheres and bonds to edit them. Drag to rotate any model, including chain
 
 Choose **Plan calculation** to keep the lattice in view while editing **Expansion**, **Measurements** and **Solver**. **Inspect input** shows a summary and the native GLC request. **Save Python** exports a standalone calculation for a matching native installation. **Run** starts a worker. **Stop** terminates it. **Open saved** becomes available when the calculation input and solver build match a completed run.
 
+All 14 calculation examples start on **Automatic**. GLC chooses the algorithm for the current model, order and measurements. Open **Run details** to see the choice. For example, the transverse-field Ising chain uses ordinary clusters at order 6 and abstract graphs at order 17. You can still select a specific algorithm in **Solver**.
+
 For Ising expansions, **Automatic** lets GLC choose an algorithm for the main calculation and a separate one for the static response. Eligible branching models can use induced abstract graphs. The fourth-order square Néel dispersion with staggered magnetization and susceptibility uses induced sites for both calculations. **Run details** shows those choices and the number of finite static solves.
 
 For classical high-temperature calculations, **Automatic** uses vertex renormalization for supported uniform measurements. Adding equal-time covariances selects ordinary clusters. Choose **Interaction clusters** to use ordinary clusters for a uniform calculation as well. **Inspect input** shows the selected kernel.
@@ -91,7 +93,7 @@ Use Node.js 22 or newer. Run `npm ci --ignore-scripts` and `npm run dev`. Ordina
 
 **Keep the live solver current with public GLC.** A confirmed solver release starts this manual update. Before every site push, run `npm run check:release`. It checks the public GLC main commit against the pin, verifies the compiled solver against its manifest and checks the downloadable sample versions. Resolve any mismatch before publishing. Ordinary tests and builds work offline.
 
-Use an activated Emscripten SDK with C++20 support, Git, CMake, Ninja, Eigen, Boost and nlohmann/json. See the [build notes](docs/WASM.md) for the tested versions. Update `tools/glc-revision` to the confirmed public main commit. Review the temporary Clang workaround in `tools/build-wasm.sh` for that revision, then rebuild.
+Use an activated Emscripten SDK with C++20 support, Git, CMake, Ninja, Eigen, Boost and nlohmann/json. See the [build notes](docs/WASM.md) for the tested versions. Update `tools/glc-revision` to the confirmed public main commit. Rebuild from the unmodified archive.
 
 ```sh
 tools/build-wasm.sh
@@ -107,7 +109,7 @@ After publication, run `npm run check:release -- --live` to compare the public m
 
 Choose a calculation and an order in [Example timings](https://jeffrau.ca/glc-visual/benchmark.html#examples). Each press of **Measure** starts a fresh worker. Startup includes module loading and initialization and depends on the browser cache. The first solve and each of three repeats use the time reported inside the worker around the GLC call. They exclude model preparation, history and plotting. The same worker can reuse intermediate results, so use the first solve to choose a gallery order. Keep the tab visible and repeat the whole test for another independent first solve.
 
-Run `node tools/browsers.mjs chromium --gallery-orders` to time every calculation at its starting order. Without the flag the browser test checks the controls at order 2. The gallery check below also reports the elapsed time from **Run** through the first plot, including startup and saving. It inspects the input afterwards. Check higher orders for new nonzero terms, memory use and time before updating the example and regenerating its preview.
+Run `node tools/browsers.mjs chromium --gallery-orders` to time every calculation at its starting order. Without the flag the browser test checks the controls at order 2. The gallery check below also reports the elapsed time from **Run** through the first plot, including startup and saving. It inspects the input afterwards. Check higher orders for new nonzero terms, memory use and time before updating the example and regenerating its preview. When updating the solver, compare Automatic with explicit graph calculations at the same order for Kagome correlations, square thermodynamics and the transverse-field Ising chain. Check the algorithm, coefficients, hopping where applicable and first-solve time in fresh workers.
 
 ## Checks
 
