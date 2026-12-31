@@ -219,10 +219,10 @@
   },
   "model": "Classical planar ferromagnet",
   "phase_seconds": {
-    "dressing": 0.003541726,
-    "embedding_and_multiplicities": 0.001598342,
-    "generation": 0.000963782,
-    "projection": 0.003582216
+    "dressing": 0.002962664,
+    "embedding_and_multiplicities": 0.001715353,
+    "generation": 0.001063931,
+    "projection": 0.003545896
   },
   "series": {
     "energy_per_cell": {
@@ -389,7 +389,7 @@
     }
   },
   "sites_per_cell": 1,
-  "software_version": "0.32.5",
+  "software_version": "0.32.7",
   "source_convention": "H(t)=H-sum_i t_i Q_i",
   "worker_threads": 1
 }

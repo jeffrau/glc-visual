@@ -1,4 +1,4 @@
-// Translate the browser's physical spin model into the GLC 0.32.5 native
+// Translate the browser's physical spin model into the native GLC
 // request. Keep the original site and bond indices until all probes are placed.
 import {budgets,defaultWorkspace,maxWorkspace} from '../src/compute/workspace.js';
 import {add,sub,dot,cross,norm} from '../src/model/geometry.js';

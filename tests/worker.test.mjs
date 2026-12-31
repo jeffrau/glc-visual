@@ -130,3 +130,13 @@ test('Automatic evaluates a staggered Ising response and dispersion within a sma
   assert.deepEqual(hopping(result),hopping(control));
   assert.match(compute('clusters').error.message,/max_clusters/);
 });
+
+test('Automatic induced graphs match explicit sites and compact hopping uses wide product labels',async()=>{
+  const {dispatch}=await loadRuntime();
+  const {check_solver}=await import('../tools/solver-checks.mjs');
+  await check_solver(async(op,fields)=>{
+    const reply=dispatch({op,...fields});
+    if(reply.error) throw Error(reply.error.message);
+    return reply.value;
+  });
+});

@@ -383,11 +383,29 @@ async function exercise(browser,url) {
   assert.deepEqual(errors,[]);
 }
 
+async function changed_solver(browser,url) {
+  const page=await browser.newPage();
+  try {
+    // Give the page an obsolete digest. The subsequent worker startup
+    // sees the real manifest and must stop before saving the run.
+    const manifest=JSON.parse(await readFile('wasm/manifest.json','utf8'));
+    await page.route('**/wasm/manifest.json',route=>route.fulfill({
+      json:{...manifest,sha256:'0'.repeat(64)}
+    }),{times:1});
+    await page.goto(url+'#calculation');
+    await page.click('#calc-run');
+    await page.getByText(/GLC changed since this page opened/).waitFor();
+    assert.equal(new URL(page.url()).hash,'#calculation');
+    assert.ok(await page.isEnabled('#calc-run'));
+  } finally {await page.close();}
+}
+
 const {server,url}=await serve();
 try {
   for (const name of process.argv.length>2?process.argv.slice(2):['chromium']) {
     const browser=await ({chromium,firefox,webkit})[name].launch();
     try {
+      await changed_solver(browser,url);
       await exercise(browser,url);
       console.log(name,browser.version(),'thermal, Ising, high-field and classical workflows passed');
     } finally {await browser.close();}

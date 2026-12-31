@@ -1882,7 +1882,7 @@
   },
   "peak_batch_dense_workspace_estimate": 1393512,
   "phase_seconds": {
-    "total": 0.034965317
+    "total": 0.025016709
   },
   "physical_spins_per_cell": 2,
   "pruned_bridge_clusters": 0,
@@ -1931,7 +1931,7 @@
     }
   },
   "sites_per_cell": 2,
-  "software_version": "0.32.5",
+  "software_version": "0.32.7",
   "sparse_wave_solves": 2,
   "sparse_waves": true,
   "vacuum_bridge_bound": false,

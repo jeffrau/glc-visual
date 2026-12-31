@@ -211,7 +211,11 @@ export function createCalculation(api) {
       job.timer=setInterval(renderProgress,300);
       render();
       client??=createClient(progress);
-      await client.request('init');
+      const solver=await client.request('init');
+      // History keys use the page's manifest. A deployment between page
+      // load and worker startup must never attach the wrong solver to a run.
+      if(solver.glcCommit!==api.manifest.glcCommit||solver.sha256!==api.manifest.sha256)
+        throw Error('GLC changed since this page opened. Reload the page before running the calculation.');
       job.stage=op==='run'?'Computing the expansion…':'Checking input…';
       renderProgress();
       const reply=await client.request(op,{run});

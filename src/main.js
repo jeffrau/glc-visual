@@ -7,7 +7,7 @@ import {loadSchemas} from './core/schema.js';
 import {runScript} from './compute/scripts.js';
 
 async function read(path) {
-  const response=await fetch(path);
+  const response=await fetch(path,path==='wasm/manifest.json'?{cache:'no-cache'}:undefined);
   if(!response.ok) throw Error('Could not load '+path);
   return response.text();
 }

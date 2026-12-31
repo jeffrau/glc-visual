@@ -38,6 +38,7 @@ export async function startRuntime(manifest, wasmBinary) {
       capabilities.arithmetic!=='quad' || capabilities.has_spglib || capabilities.has_openmp)
     throw Error('The GLC build does not match its manifest');
   capabilities.moduleBytes=manifest.bytes;
+  capabilities.sha256=manifest.sha256;
   capabilities.emscripten=manifest.emscripten;
 
   function handle(request, progress) {

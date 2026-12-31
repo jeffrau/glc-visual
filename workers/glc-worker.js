@@ -1,7 +1,7 @@
 import {startRuntime} from './runtime.js';
 
 async function read(path) {
-  const response=await fetch(new URL('../wasm/'+path,import.meta.url));
+  const response=await fetch(new URL('../wasm/'+path,import.meta.url),{cache:'no-cache'});
   if (!response.ok) throw Error('Cannot load '+path+' ('+response.status+')');
   return response;
 }

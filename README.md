@@ -35,7 +35,7 @@ Select spheres and bonds to edit them. Drag to rotate any model, including chain
 
 Choose **Plan calculation** to keep the lattice in view while editing **Expansion**, **Measurements** and **Solver**. **Inspect input** shows a summary and the native GLC request. **Save Python** exports a standalone calculation for a matching native installation. **Run** starts a worker. **Stop** terminates it. **Open saved** becomes available when the calculation input and solver build match a completed run.
 
-For Ising expansions, **Automatic** lets GLC choose an algorithm for the main calculation and a separate one for the static response. For example, the square Néel dispersion with staggered magnetization and susceptibility uses induced sites for both. **Run details** shows those choices and the number of finite static solves.
+For Ising expansions, **Automatic** lets GLC choose an algorithm for the main calculation and a separate one for the static response. Eligible branching models can use induced abstract graphs. The fourth-order square Néel dispersion with staggered magnetization and susceptibility uses induced sites for both calculations. **Run details** shows those choices and the number of finite static solves.
 
 For classical high-temperature calculations, **Automatic** uses vertex renormalization for supported uniform measurements. Adding equal-time covariances selects ordinary clusters. Choose **Interaction clusters** to use ordinary clusters for a uniform calculation as well. **Inspect input** shows the selected kernel.
 
@@ -89,14 +89,19 @@ Use Node.js 22 or newer. Run `npm ci --ignore-scripts` and `npm run dev`. Ordina
 
 ### Updating the solver
 
-Use an activated Emscripten SDK with C++20 support, Git, CMake, Ninja, Eigen, Boost and nlohmann/json. See the [build notes](docs/WASM.md) for the tested versions. Update `tools/glc-revision` to a reviewed public commit, then run the following commands.
+**Keep the live solver current with public GLC.** A confirmed solver release starts this manual update. Before every site push, run `npm run check:release`. It checks the public GLC main commit against the pin, verifies the compiled solver against its manifest and checks the downloadable sample versions. Resolve any mismatch before publishing. Ordinary tests and builds work offline.
+
+Use an activated Emscripten SDK with C++20 support, Git, CMake, Ninja, Eigen, Boost and nlohmann/json. See the [build notes](docs/WASM.md) for the tested versions. Update `tools/glc-revision` to the confirmed public main commit. Review the temporary Clang workaround in `tools/build-wasm.sh` for that revision, then rebuild.
 
 ```sh
 tools/build-wasm.sh
 node tools/samples.mjs
+node tools/example-previews.mjs
 ```
 
-Set `GLC_REPO` to a local clone containing the pinned commit for an offline build. The script reads a clean Git archive, preserving the checkout. Review the generated module, loader, manifest and examples together.
+Set `GLC_REPO` to a local clone containing the pinned commit for an offline build. The script reads a clean Git archive, preserving the checkout. Review the generated module, loader, manifest and examples together. Run the checks below and compare the Python exports with the matching native release. Check the release again immediately before pushing main.
+
+After publication, run `npm run check:release -- --live` to compare the public manifest, loader and WebAssembly binary byte for byte with the tested files. Open the live site in a clean browser, confirm the displayed version and run the square Néel dispersion and a thermal example. Confirm the solver revision in the worker before reporting the update complete.
 
 ## Checks
 

@@ -151,7 +151,7 @@
   },
   "model": "Square Heisenberg antiferromagnet",
   "phase_seconds": {
-    "enumeration": 0.184815419
+    "enumeration": 0.185210103
   },
   "schema_version": 1,
   "series": {
@@ -355,7 +355,7 @@
     }
   },
   "sites_per_cell": 1,
-  "software_version": "0.32.5",
+  "software_version": "0.32.7",
   "source_convention": "H(source)=H-source*Q; susceptibility=d<Q>/d(source)",
   "spin_reversal": {
     "enabled": true,
