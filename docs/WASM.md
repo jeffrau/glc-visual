@@ -1,6 +1,6 @@
 # Browser solver
 
-GLC Visual uses [GLC 0.32.8](https://github.com/jeffrau/glc/commit/5b3f845c94bcc5038c5118b5af0ccbd868e13e03). The [manifest](../wasm/manifest.json) records the full public revision, Emscripten version, module size and SHA-256 digest. The worker checks the binary against the manifest and checks the version and revision returned by the module.
+GLC Visual uses [GLC 0.32.9](https://github.com/jeffrau/glc/commit/0c7f6d1bdffecc4ee52a66384fccbc7dee2392a6). The [manifest](../wasm/manifest.json) records the full public revision, Emscripten version, module size and SHA-256 digest. The worker checks the binary against the manifest and checks the version and revision returned by the module.
 
 ## Runtime
 
@@ -15,7 +15,7 @@ The standard solver uses `long double` with a 113-bit significand on wasm32. The
 
 **Automatic** normally leaves the algorithm unspecified. A nonzero Ising auxiliary field requires induced sites. GLC chooses the primary and static algorithms independently when needed. The fourth-order square Néel test checks that both use induced sites for a staggered onsite response with dispersion and that the hopping records and all series agree with the abstract graph calculation.
 
-GLC 0.32.8 considers graph enumeration for eligible quantum thermal networks and high-field hopping. It can reuse integer traces for the thermal examples and compact excitation calculations for the high-field chain. The [selection criteria](https://github.com/jeffrau/glc/blob/5b3f845c94bcc5038c5118b5af0ccbd868e13e03/docs/python/abstract-graphs.md#choosing-the-enumeration) include order, connectivity, probes and resource limits.
+GLC 0.32.9 considers graph enumeration for eligible quantum thermal networks and high-field hopping. It can reuse integer traces for the thermal examples and compact excitation calculations for the high-field chain. The [selection criteria](https://github.com/jeffrau/glc/blob/0c7f6d1bdffecc4ee52a66384fccbc7dee2392a6/docs/python/abstract-graphs.md#choosing-the-enumeration) include order, connectivity, probes and resource limits.
 
 GLC can also choose induced abstract graphs for eligible branching Ising models. The worker tests compare the full hopping coefficients and series against explicit sites for a two-site cell at order six. A separate spin-9/2 chain checks 64-bit product labels in compact hopping at order 17 and verifies rejection beyond the label range at order 18.
 
@@ -29,6 +29,6 @@ The tested build uses Emscripten 5.0.3, CMake, Ninja, Eigen, Boost 1.93 and nloh
 
 ## Verification and timings
 
-Use [the local checks](../README.md#checks) after rebuilding. The benchmark exercises exception recovery and round trips for a square quantum antiferromagnet, a classical planar ferromagnet and a grouped dimer chain. The optional native check compares the first three neighbor shells of each lattice and example with the Crystal Geometry implementation in GLC 0.32.8. It runs all 14 calculation examples, the 16 original Studio exports, the three benchmark scripts, a spatial planar calculation, a triangular thermal response with 130,252 translated clusters and automatic memory budgeting, unpolarized neutrons and a Néel Ising dispersion with staggered magnetization and susceptibility, compares algorithms, classical kernels, series names, orders, variables, normalizations and coefficients, and loads the grouped result in native GLC.
+Use [the local checks](../README.md#checks) after rebuilding. The benchmark exercises exception recovery and round trips for a square quantum antiferromagnet, a classical planar ferromagnet and a grouped dimer chain. The optional native check compares the first three neighbor shells of each lattice and example with the Crystal Geometry implementation in GLC 0.32.9. It runs all 14 calculation examples, the 16 original Studio exports, the three benchmark scripts, a spatial planar calculation, a triangular thermal response with 130,252 translated clusters and automatic memory budgeting, unpolarized neutrons and a Néel Ising dispersion with staggered magnetization and susceptibility, compares algorithms, classical kernels, series names, orders, variables, normalizations and coefficients, and loads the grouped result in native GLC.
 
 For GLC 0.32.1, in five fresh local Chromium sessions per build, the median time from worker creation to readiness was 144 ms for the direct module and 1,978 ms for the previous Pyodide build of the same GLC revision. The order-nine square-lattice calculation took 473 ms and 598 ms respectively, measured across 15 warm requests per build. Both versions used the same local host and one worker. The measurements exclude public network latency and depend on machine load. Run the [browser benchmark](../benchmark.html) to measure the current build on your device.

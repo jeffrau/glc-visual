@@ -7,11 +7,11 @@
         "conserves_magnetization": true,
         "hits": 0,
         "phases": {
-          "embeddings": 0.000447681,
-          "generation": 0.000484921,
-          "placement_filter": 0.00033734,
-          "subtraction": 0.001019601,
-          "traces": 0.006682832
+          "embeddings": 0.000427291,
+          "generation": 0.000454871,
+          "placement_filter": 0.000317761,
+          "subtraction": 0.000977192,
+          "traces": 0.006433782
         },
         "traces": 37
       }
@@ -185,11 +185,11 @@
   },
   "model": "Square Heisenberg antiferromagnet",
   "phase_seconds": {
-    "embeddings": 0.000447681,
-    "generation": 0.000484921,
-    "placement_filter": 0.00033734,
-    "subtraction": 0.001019601,
-    "traces": 0.006682832
+    "embeddings": 0.000427291,
+    "generation": 0.000454871,
+    "placement_filter": 0.000317761,
+    "subtraction": 0.000977192,
+    "traces": 0.006433782
   },
   "schema_version": 1,
   "series": {
@@ -393,7 +393,7 @@
     }
   },
   "sites_per_cell": 1,
-  "software_version": "0.32.8",
+  "software_version": "0.32.9",
   "source_convention": "H(source)=H-source*Q; susceptibility=d<Q>/d(source)",
   "worker_threads": 1
 }
