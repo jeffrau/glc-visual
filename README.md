@@ -2,9 +2,11 @@
 
 **NO CI OR GITHUB ACTIONS. Run all builds and tests locally. Keep the website at the root of `main`.**
 
-[Open GLC Visual](https://jeffrau.github.io/glc-visual/) · [Browser benchmark](https://jeffrau.ca/glc-visual/benchmark.html) · [Example timings](https://jeffrau.ca/glc-visual/benchmark.html#examples)
+[Open GLC Visual](https://jeffrau.ca/glc-visual/) · [Browser benchmark](https://jeffrau.ca/glc-visual/benchmark.html) · [Example timings](https://jeffrau.ca/glc-visual/benchmark.html#examples)
 
-Build a spin model, plan a linked-cluster calculation and explore the resulting series or dispersion. The browser runs the C++ [GLC](https://github.com/jeffrau/glc) solver directly as WebAssembly in a local Web Worker. The same worker evaluates Padé approximants and spectra. No account, remote computation or analytics are involved.
+Build a spin model, plan a linked-cluster calculation and explore the resulting series or dispersion. The browser runs the C++ [GLC](https://github.com/jeffrau/glc) solver directly as WebAssembly in a local Web Worker. The same worker evaluates Padé approximants and spectra. Calculations run locally and require no account.
+
+The [public site](https://jeffrau.ca/glc-visual/) uses the same Google Analytics tag as GLC to measure visits to the app and benchmark pages. Visual sends no model inputs or calculation results to Analytics. The tag loads only on `https://jeffrau.ca`.
 
 ## Serving the site
 
